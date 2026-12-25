@@ -199,20 +199,34 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["status"], "lobby")
         self.assertTrue(all(player["score"] == 0 for player in state["players"]))
 
-    async def test_host_ends_game_with_selected_winner_and_resets_winner(self):
+    async def test_three_rounds_keep_scores_and_announce_all_ties(self):
         anna = await self.create_player("Анна")
-        await self.create_player("Максим")
+        maxim = await self.create_player("Максим")
+        await self.host("set_score", player_id=anna["player_id"], amount=1800)
+        await self.host("set_score", player_id=maxim["player_id"], amount=1800)
         await self.host("start")
-        ended = await self.host("end", player_id=anna["player_id"])
+        state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
+        self.assertEqual(state["round_number"], 1)
+
+        for expected_round in (2, 3):
+            advanced = await self.host("next_round")
+            self.assertEqual(advanced.status, 200, await advanced.text())
+            state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
+            self.assertEqual(state["status"], "playing")
+            self.assertEqual(state["round_number"], expected_round)
+            self.assertEqual([p["score"] for p in state["players"]], [1800, 1800])
+
+        ended = await self.host("next_round")
         self.assertEqual(ended.status, 200, await ended.text())
         state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
         self.assertEqual(state["status"], "ended")
-        self.assertEqual(state["winner"]["id"], anna["player_id"])
-        self.assertEqual(state["winner"]["name"], "Анна")
+        self.assertEqual(state["round_number"], 3)
+        self.assertEqual([winner["name"] for winner in state["winners"]], ["Анна", "Максим"])
         await self.host("new_game")
         state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
         self.assertEqual(state["status"], "lobby")
-        self.assertIsNone(state["winner"])
+        self.assertEqual(state["round_number"], 1)
+        self.assertEqual(state["winners"], [])
 
     async def test_invalid_names_and_duplicate_names_are_rejected(self):
         blank = await self.client.post(
