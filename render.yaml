@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: pole-chudes
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: pole-chudes-data
+      mountPath: /data
+      sizeGB: 1
