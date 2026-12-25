@@ -15,9 +15,9 @@
     <div class="top-actions">
       <span id="roomBadge" class="room-badge hidden"></span>
       <button id="soundToggle" class="icon-button hidden" type="button" aria-label="Включить звук">🔇</button>
-      <div id="hostSettingsPanel" class="settings-popover hidden">
+      <div id="settingsPanel" class="settings-popover hidden">
         <h3>Настройки</h3>
-        <button id="hostSoundSetting" class="button button-small" type="button"></button>
+        <button id="soundSetting" class="button button-small" type="button"></button>
       </div>
     </div>
   </header>
@@ -78,6 +78,7 @@
 
         <div class="stage">
           <div id="stageHeading" class="stage-heading">
+            <div id="roundLabel" class="round-label hidden"></div>
             <div id="stageMessage" class="stage-message">Ожидаем начала игры</div>
           </div>
           <div id="wheelWrap" class="wheel-wrap">
@@ -86,7 +87,7 @@
             <div id="wheel" class="wheel"><canvas id="wheelCanvas" aria-label="Игровой барабан"></canvas><div class="wheel-center"><span>ПОЛЕ</span><b>✦</b><span>ЧУДЕС</span></div></div>
             <div id="bankruptFlash" class="bankrupt-flash hidden">БАНКРОТ!</div>
           </div>
-          <div id="winnerScreen" class="winner-screen hidden"><span>ПОБЕДИТЕЛЬ ИГРЫ</span><strong id="winnerName"></strong><b>ПОБЕДИЛ(А)!</b></div>
+          <div id="winnerScreen" class="winner-screen hidden"><span>ФИНАЛ · 3 РАУНДА</span><b>ПОБЕДИТЕЛИ ИГРЫ</b><strong id="winnerNames"></strong><b id="winnerMessage"></b></div>
           <div id="resultBanner" class="result-banner hidden"></div>
           <div id="turnLine" class="turn-line"><span class="turn-icon">✦</span><span id="turnText">Подключайтесь к игре</span></div>
           <button id="spinButton" class="button button-spin hidden" type="button" disabled>Крутить барабан <span>⟳</span></button>
@@ -96,7 +97,7 @@
         <aside id="hostPanel" class="host-panel panel hidden">
           <div class="panel-heading"><div><span class="eyebrow">ВЕДУЩИЙ</span><h2>Управление</h2></div><span class="host-crown">♛</span></div>
           <div class="host-section"><div id="selectedPlayerName" class="selected-player-name">Нажмите на имя игрока в таблице</div><div class="host-actions"><button id="chooseTurn" class="button button-small full" type="button" disabled>Сделать ходящим</button><button id="removePlayer" class="button button-small danger-outline full" type="button" disabled>Удалить игрока</button></div></div>
-          <div class="host-section"><div class="host-actions"><button id="endGame" class="button button-small danger-outline full" type="button">Завершить игру</button><button id="newGame" class="button button-small full" type="button">Начать новую игру</button></div></div>
+          <div class="host-section"><div class="host-actions"><button id="wordGuessed" class="button button-gold full" type="button">Слово угадано</button><button id="newGame" class="button button-small full" type="button">Начать новую игру</button></div></div>
           <div class="host-section"><h3>Последние ходы</h3><ol id="historyList" class="history-list"></ol><div id="emptyHistory" class="empty-note">Ходов пока нет</div></div>
           <div class="invite-box"><span>Код комнаты</span><strong id="hostRoomCode"></strong></div>
         </aside>

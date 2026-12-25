@@ -18,6 +18,7 @@
   let currentSpinId = "";
   let wheelReady = false;
   let lastResolvedResultId = "";
+  let lastWinnerKey = "";
   let firstState = true;
   let serverClockOffset = 0;
   let audioEnabled = localStorage.getItem("pc-sound") !== "off";
@@ -68,9 +69,9 @@
     oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
   }
   function updateSoundButton() {
-    $("soundToggle").textContent = hostToken ? "⚙️" : audioEnabled ? "🔊" : "🔇";
-    $("soundToggle").setAttribute("aria-label", hostToken ? "Настройки" : audioEnabled ? "Выключить звук" : "Включить звук");
-    const setting=$("hostSoundSetting");
+    $("soundToggle").textContent = "⚙️";
+    $("soundToggle").setAttribute("aria-label", "Настройки");
+    const setting=$("soundSetting");
     if(setting)setting.textContent=`Звук: ${audioEnabled ? "включён" : "выключен"}`;
   }
   function drawWheel() {
@@ -141,11 +142,11 @@
     if (wait > 0) setTimeout(begin, wait); else begin();
     tone(180, 1.1, "sawtooth", .018, 520);
   }
-  function confetti() {
+  function confetti(count=65,zIndex=9) {
     const colors = ["#ffd166","#55d6be","#e85d75","#7da7ff","#fff2b0"];
-    for (let i=0;i<65;i++) {
+    for (let i=0;i<count;i++) {
       const piece = document.createElement("i");
-      piece.style.cssText = `position:fixed;z-index:9;top:-12px;left:${Math.random()*100}vw;width:${5+Math.random()*6}px;height:${8+Math.random()*8}px;background:${colors[i%colors.length]};border-radius:2px;pointer-events:none;animation:confetti-fall ${2.4+Math.random()*2}s linear forwards;--drift:${Math.random()*180-90}px`;
+      piece.style.cssText = `position:fixed;z-index:${zIndex};top:-12px;left:${Math.random()*100}vw;width:${5+Math.random()*6}px;height:${8+Math.random()*8}px;background:${colors[i%colors.length]};border-radius:2px;pointer-events:none;animation:confetti-fall ${2.4+Math.random()*2}s linear forwards;--drift:${Math.random()*180-90}px`;
       document.body.appendChild(piece);
       setTimeout(() => piece.remove(), 4800);
     }
@@ -164,6 +165,12 @@
       if (Number(result.delta) >= 1000) { confetti(); tone(880,.3,"triangle",.06,1450); }
       toast(`${result.player_name} — ${result.sector === "+" ? "+500 очков" : `+${result.delta} очков`}`);
     }
+  }
+  function celebrateWinner(winners) {
+    confetti(180,30);
+    [523,659,784,1047,1319].forEach((frequency,index)=>{
+      setTimeout(()=>tone(frequency,.48,"triangle",.075),index*180);
+    });
   }
   function playerById(id) { return state?.players.find((player) => player.id === id); }
   function renderScores() {
@@ -194,6 +201,8 @@
     $("hostPanel").classList.toggle("hidden", !hostToken);
     $("hostLobbyActions").classList.toggle("hidden", !hostToken || state.status!=="lobby");
     $("hostAnswerActions").classList.toggle("hidden", !hostToken);
+    $("wordGuessed").classList.toggle("hidden",!hostToken||state.status!=="playing");
+    $("wordGuessed").disabled=!!state.spin||!!state.pending_answer;
     if (!hostToken) return;
     $("hostRoomCode").textContent=roomCode;
     if(selectedPlayerId&&!playerById(selectedPlayerId))selectedPlayerId="";
@@ -201,7 +210,6 @@
     $("selectedPlayerName").textContent=selected?`Выбран игрок: ${selected.name}`:"Нажмите на имя игрока в таблице счёта";
     $("chooseTurn").disabled=!selected||!!state.spin||!!state.pending_answer;
     $("removePlayer").disabled=!selected||!!state.spin||!!state.pending_answer;
-    $("endGame").disabled=!selected||state.status!=="playing"||!!state.spin||!!state.pending_answer||state.players.length===0;
     $("newGame").disabled=!!state.spin||!!state.pending_answer;
     const history=$("historyList"); history.replaceChildren();
     $("emptyHistory").classList.toggle("hidden",state.history.length>0);
@@ -226,6 +234,8 @@
     updateSoundButton();
     const current=playerById(state.current_player_id);
     const next=playerById(state.next_player_id);
+    $("roundLabel").textContent=`РАУНД ${state.round_number} / 3`;
+    $("roundLabel").classList.toggle("hidden",state.status!=="playing");
     if(state.status==="lobby") $("stageMessage").textContent="Ожидаем начала игры";
     else if(state.status==="ended") $("stageMessage").textContent="";
     else if(state.spin) $("stageMessage").textContent=`Крутит барабан: ${state.spin.player_name}`;
@@ -234,8 +244,12 @@
     const ended=state.status==="ended";
     $("stageHeading").classList.toggle("hidden",ended);
     $("wheelWrap").classList.toggle("hidden",ended);
-    $("winnerScreen").classList.toggle("hidden",!ended||!state.winner);
-    $("winnerName").textContent=state.winner?.name||"";
+    const winners=state.winners||[];
+    $("winnerScreen").classList.toggle("hidden",!ended||!winners.length);
+    $("winnerNames").textContent=winners.map(winner=>winner.name).join(" и ");
+    $("winnerMessage").textContent=winners.length>1
+      ? `Совместные победители · ${Number(winners[0].score).toLocaleString("ru-RU")} очков`
+      : winners.length?`ПОБЕДА · ${Number(winners[0].score).toLocaleString("ru-RU")} ОЧКОВ`:"";
     $("turnText").textContent=state.status==="playing"?(state.spin?`${state.spin.player_name} крутит барабан${next?` · следующий: ${next.name}`:""}`:state.pending_answer?`Ответ игрока ${state.pending_answer.player_name} — ждём решения ведущего`:current?`Сейчас ходит: ${current.name}${next?` · следующий: ${next.name}`:""}`:"Ведущий формирует очередь"):state.status==="lobby"?"Ожидаем начала игры":state.status==="ended"?"Игра завершена":"Игра на паузе";
     $("turnLine").classList.toggle("hidden",ended);
     const canSpin=!!playerId&&state.status==="playing"&&!state.paused&&!state.spin&&!state.pending_answer&&state.current_player_id===playerId;
@@ -262,6 +276,10 @@
     if(isInitial){firstState=false;}
     else if(state.last_result?.id&&state.last_result.resolved_at&&state.last_result.id!==lastResolvedResultId)celebrate(state.last_result);
     if(state.last_result?.resolved_at)lastResolvedResultId=state.last_result.id;
+    if(state.status==="ended"&&state.winners?.length){
+      const signature=`${state.winner_at}:${state.winners.map(winner=>winner.id).join(",")}`;
+      if(signature!==lastWinnerKey){lastWinnerKey=signature;celebrateWinner(state.winners);}
+    }else if(state.status!=="ended")lastWinnerKey="";
     render();
   }
   function connectSocket() {
@@ -329,14 +347,13 @@
     catch(error){toast(error.message);}
   });
   $("soundToggle").addEventListener("click",()=>{
-    if(hostToken){$("hostSettingsPanel").classList.toggle("hidden");return;}
-    audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
+    $("settingsPanel").classList.toggle("hidden");
   });
-  $("hostSoundSetting").addEventListener("click",()=>{
+  $("soundSetting").addEventListener("click",()=>{
     audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
   });
   document.addEventListener("click",(event)=>{
-    if(!event.target.closest(".top-actions"))$("hostSettingsPanel").classList.add("hidden");
+    if(!event.target.closest(".top-actions"))$("settingsPanel").classList.add("hidden");
   });
   document.querySelectorAll("[data-answer]").forEach((button)=>button.addEventListener("click",()=>{
     hostCommand("answer",{correct:button.dataset.answer==="correct"});
@@ -348,10 +365,7 @@
    }));
   $("chooseTurn").addEventListener("click",async()=>{const id=selectedPlayer();if(id)await hostCommand("set_turn",{player_id:id});});
   $("removePlayer").addEventListener("click",async()=>{const id=selectedPlayer();const p=id&&playerById(id);if(p&&confirm(`Удалить игрока ${p.name} из комнаты?`)){await hostCommand("remove_player",{player_id:id});selectedPlayerId="";}});
-  $("endGame").addEventListener("click",async()=>{
-    const id=selectedPlayer();const winner=id&&playerById(id);
-    if(winner&&confirm(`Завершить игру и объявить победителем ${winner.name}?`))await hostCommand("end",{player_id:id});
-  });
+  $("wordGuessed").addEventListener("click",()=>hostCommand("next_round"));
   $("newGame").addEventListener("click",async()=>{if(confirm("Начать новую игру? Все очки и история ходов будут сброшены."))await hostCommand("new_game");});
   window.addEventListener("resize",drawWheel);
 
