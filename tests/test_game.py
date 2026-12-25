@@ -2,6 +2,7 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
@@ -65,6 +66,9 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.room["state"]["status"], "lobby")
         self.assertEqual(len(self.room["state"]["sectors"]), 21)
         self.assertNotIn("ПРИЗ", self.room["state"]["sectors"])
+        sectors = self.room["state"]["sectors"]
+        distance = abs(sectors.index("БАНКРОТ") - sectors.index("+"))
+        self.assertNotIn(distance, {1, len(sectors) - 1})
         anna = await self.create_player("Анна")
         maxim = await self.create_player("Максим")
         state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
@@ -107,12 +111,13 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
             f"/api/rooms/{self.code}/spin", json={"player_id": anna["player_id"]}
         )
         self.assertEqual(public_id_impersonation.status, 403)
-        attempts = await asyncio.gather(*[
-            self.client.post(
-                f"/api/rooms/{self.code}/spin", json={"player_token": anna["player_token"]}
-            )
-            for _ in range(2)
-        ])
+        with patch.object(game.secrets, "randbelow", return_value=0):
+            attempts = await asyncio.gather(*[
+                self.client.post(
+                    f"/api/rooms/{self.code}/spin", json={"player_token": anna["player_token"]}
+                )
+                for _ in range(2)
+            ])
         self.assertEqual(sorted(response.status for response in attempts), [200, 409])
         blocked_admin_change = await self.host(
             "add_points", player_id=anna["player_id"], amount=100
@@ -121,13 +126,31 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(.55)
         state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
         self.assertIsNone(state["spin"])
+        self.assertEqual(state["current_player_id"], anna["player_id"])
+        self.assertEqual(state["pending_answer"]["sector"], 100)
+        self.assertEqual(state["players"][0]["score"], 0)
+        self.assertEqual(len(state["history"]), 0)
+        accepted = await self.host("answer", correct=True)
+        self.assertEqual(accepted.status, 200)
+        state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
+        self.assertEqual(state["players"][0]["score"], 100)
+        self.assertEqual(state["current_player_id"], anna["player_id"])
+        self.assertIsNone(state["pending_answer"])
+
+        with patch.object(game.secrets, "randbelow", return_value=0):
+            again = await self.client.post(
+                f"/api/rooms/{self.code}/spin", json={"player_token": anna["player_token"]}
+            )
+        self.assertEqual(again.status, 200)
+        await asyncio.sleep(.55)
+        rejected = await self.host("answer", correct=False)
+        self.assertEqual(rejected.status, 200)
+        state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
+        self.assertEqual(state["players"][0]["score"], 100)
         self.assertEqual(state["current_player_id"], maxim["player_id"])
-        self.assertEqual(len(state["history"]), 1)
-        result = state["history"][0]
-        self.assertEqual(result["player_id"], anna["player_id"])
-        self.assertIn(result["sector"], game.SECTORS)
-        self.assertEqual(state["players"][0]["score"], result["score"])
-        self.assertEqual(state["players"][1]["score"], 0)
+        self.assertEqual(state["last_result"]["delta"], 0)
+        self.assertFalse(state["last_result"]["correct"])
+        self.assertEqual(len(state["history"]), 2)
         game.SPIN_MS = 6200
 
     async def test_websocket_broadcasts_join_and_game_state(self):
@@ -197,18 +220,36 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
 
         for sector, expected_score, expected_delta in [
             ("БАНКРОТ", 0, -2750),
-            ("ПЛЮС", 500, 500),
+            ("+", 500, 500),
             (350, 850, 350),
         ]:
             player["score"] = 2750 if sector == "БАНКРОТ" else expected_score - expected_delta
-            state["spin"] = {
+            state["pending_answer"] = {
                 "id": f"spin-{sector}", "player_id": "p1", "player_name": "Ира",
-                "sector": sector, "target_rotation": 90, "old_score": player["score"],
+                "sector": sector, "score_before": player["score"],
             }
-            game.finalize_spin(state)
+            result = game.resolve_answer(state, True)
             self.assertEqual(player["score"], expected_score)
-            self.assertEqual(state["last_result"]["delta"], expected_delta)
+            self.assertEqual(result["delta"], expected_delta)
             self.assertEqual(other["score"], 840)
+            self.assertEqual(state["turn_index"], 0)
+
+        state["pending_answer"] = {
+            "id": "spin-wrong", "player_id": "p1", "player_name": "Ира",
+            "sector": 1000, "score_before": player["score"],
+        }
+        incorrect = game.resolve_answer(state, False)
+        self.assertEqual(player["score"], 850)
+        self.assertEqual(incorrect["delta"], 0)
+        self.assertEqual(state["turn_index"], 1)
+
+        state["pending_answer"] = {
+            "id": "spin-bankrupt-wrong", "player_id": "p1", "player_name": "Ира",
+            "sector": "БАНКРОТ", "score_before": player["score"],
+        }
+        bankrupt_wrong = game.resolve_answer(state, False)
+        self.assertEqual(player["score"], 850)
+        self.assertEqual(bankrupt_wrong["delta"], 0)
 
 
 if __name__ == "__main__":
