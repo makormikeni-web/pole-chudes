@@ -269,13 +269,21 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["delta"], expected_delta)
             self.assertEqual(other["score"], 840)
             self.assertEqual(state["turn_index"], 0)
+            self.assertEqual(result["chests_awarded"], 3 if sector == 350 else 0)
+
+        fourth_correct = {
+            "id": "spin-fourth", "player_id": "p1", "player_name": "Ира",
+            "sector": 100, "score_before": player["score"],
+        }
+        state["pending_answer"] = fourth_correct
+        self.assertEqual(game.resolve_answer(state, True)["chests_awarded"], 0)
 
         state["pending_answer"] = {
             "id": "spin-wrong", "player_id": "p1", "player_name": "Ира",
             "sector": 1000, "score_before": player["score"],
         }
         incorrect = game.resolve_answer(state, False)
-        self.assertEqual(player["score"], 850)
+        self.assertEqual(player["score"], 950)
         self.assertEqual(incorrect["delta"], 0)
         self.assertEqual(state["turn_index"], 1)
 
@@ -284,7 +292,7 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
             "sector": "БАНКРОТ", "score_before": player["score"],
         }
         bankrupt_wrong = game.resolve_answer(state, False)
-        self.assertEqual(player["score"], 850)
+        self.assertEqual(player["score"], 950)
         self.assertEqual(bankrupt_wrong["delta"], 0)
 
 
