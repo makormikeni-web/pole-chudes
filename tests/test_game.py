@@ -181,6 +181,12 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(started.status, 200)
         self.assertEqual((await self.receive_until(player_ws, lambda current: current["status"] == "playing"))["status"], "playing")
         self.assertEqual((await self.receive_until(host_ws, lambda current: current["status"] == "playing"))["status"], "playing")
+        theme_update = await self.host("set_theme", theme="new-year")
+        self.assertEqual(theme_update.status, 200)
+        player_theme = await self.receive_until(player_ws, lambda current: current["theme"] == "new-year")
+        host_theme = await self.receive_until(host_ws, lambda current: current["theme"] == "new-year")
+        self.assertEqual(player_theme["theme"], "new-year")
+        self.assertEqual(host_theme["theme"], "new-year")
         self.assertNotEqual(first["player_id"], second["player_id"])
 
     async def test_host_can_change_queue_manage_scores_and_start_new_game(self):
