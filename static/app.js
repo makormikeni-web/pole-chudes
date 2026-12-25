@@ -71,7 +71,7 @@
     oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
   }
   function updateSoundButton() {
-    $("soundToggle").innerHTML = '<svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2.8 1.4-.2 1.1 2.1a7.7 7.7 0 0 1 1.6.7l2.3-.7 1 1.1-.9 2.2c.3.5.5 1 .6 1.6l2 1.3-.2 1.5-2.2.9a7.5 7.5 0 0 1-.7 1.6l.7 2.3-1.1 1-2.2-.9a7.5 7.5 0 0 1-1.6.6l-1.3 2-1.5-.2-.9-2.2a7.7 7.7 0 0 1-1.6-.7l-2.3.7-1-1.1.9-2.2a7.5 7.5 0 0 1-.6-1.6l-2-1.3.2-1.5 2.2-.9c.1-.6.4-1.1.7-1.6l-.7-2.3 1.1-1 2.2.9a7.5 7.5 0 0 1 1.6-.6z"></path><circle cx="11.8" cy="12" r="3"></circle></svg>';
+    $("soundToggle").innerHTML = '<svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.5 7.5 0 0 0 0-1.88l2.03-1.58-1.92-3.32-2.39.96a7.3 7.3 0 0 0-1.63-.94L14.87 3h-3.84l-.36 2.55a7.3 7.3 0 0 0-1.63.94l-2.39-.96-1.92 3.32 2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58 1.92 3.32 2.39-.96a7.3 7.3 0 0 0 1.63.94L11.03 20h3.84l.36-2.55a7.3 7.3 0 0 0 1.63-.94l2.39.96 1.92-3.32z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
     $("soundToggle").setAttribute("aria-label", "Настройки");
     const setting=$("soundSetting");
     if(setting)setting.textContent=`Звук: ${audioEnabled ? "включён" : "выключен"}`;
@@ -214,11 +214,11 @@
       $("bankruptFlash").classList.remove("hidden");
       setTimeout(() => $("bankruptFlash").classList.add("hidden"), 2300);
       tone(280,.5,"sawtooth",.08,65);
-      toast(chestAward?`${result.player_name} — 3 шкатулки! Ведущий выносит их в реальной жизни.`:`БАНКРОТ! ${result.player_name} теряет все очки!`);
+      if(!chestAward)toast(`БАНКРОТ! ${result.player_name} теряет все очки!`);
     } else {
       tone(740,.2,"sine",.06,1100);
       if (Number(result.delta) >= 1000) { confetti(); tone(880,.3,"triangle",.06,1450); }
-      toast(chestAward?`${result.player_name} — 3 шкатулки! Ведущий выносит их в реальной жизни.`:`${result.player_name} — ${result.sector === "+" ? "+500 очков" : `+${result.delta} очков`}`);
+      if(!chestAward)toast(`${result.player_name} — ${result.sector === "+" ? "+500 очков" : `+${result.delta} очков`}`);
     }
   }
   function celebrateWinner(winners) {
@@ -333,7 +333,7 @@
     } else if(state.last_result){
       const r=state.last_result;
       $("resultBanner").textContent=r.correct&&r.chests_awarded===3
-        ? `${r.player_name} получает 3 шкатулки — ведущий выносит их в реальной жизни!`
+        ? "Три шкатулки в студию!"
         : !r.correct?`${r.player_name} — неверно, очки не изменились`:r.sector==="БАНКРОТ"?`БАНКРОТ! ${r.player_name} теряет все очки!`:`${r.player_name} — ${r.sector==="+"?"+500 очков":`${r.sector} очков`}`;
       $("resultBanner").classList.remove("hidden");
     } else $("resultBanner").classList.add("hidden");

@@ -52,6 +52,6 @@ body.theme-new-year .brand-star{color:#ff737b}
 .wheel::before{border-width:4px;box-shadow:0 0 0 1px #fff3c366,0 0 8px #e7ac4640}
 .pointer{border-top-color:#bd4d58;filter:drop-shadow(0 2px 2px #0009)}
 .top-actions{flex:0 0 auto}.room-badge{white-space:nowrap}.icon-button{flex:0 0 38px;display:grid;place-items:center;line-height:1;padding:0}
-.settings-icon{display:block;width:21px;height:21px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.settings-icon{display:block;width:21px;height:21px;margin:auto;fill:currentColor;stroke:none}
 .snowfall{z-index:0}.snowflake{opacity:.42}
 .winner-back{margin-top:24px;min-width:190px;pointer-events:auto}
