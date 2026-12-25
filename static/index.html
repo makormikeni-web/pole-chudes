@@ -11,6 +11,7 @@
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <div id="holidayGarland" class="holiday-garland hidden" aria-hidden="true"><div class="garland-wire"></div></div>
+  <div id="snowfall" class="snowfall hidden" aria-hidden="true"></div>
   <header class="topbar">
     <a class="brand" href="/" aria-label="На главную"><span class="brand-star">✦</span><span>ПОЛЕ <b>ЧУДЕС</b></span></a>
     <div class="top-actions">
@@ -19,8 +20,10 @@
       <div id="settingsPanel" class="settings-popover hidden">
         <h3>Настройки</h3>
         <button id="soundSetting" class="button button-small" type="button"></button>
-        <label for="themeSelect">Оформление игры</label>
-        <select id="themeSelect"><option value="classic">Классическое</option><option value="new-year">Новогоднее</option></select>
+        <div id="themeSettingGroup" class="host-only hidden">
+          <label for="themeSelect">Оформление игры</label>
+          <select id="themeSelect"><option value="classic">Классическое</option><option value="new-year">Новогоднее</option></select>
+        </div>
       </div>
     </div>
   </header>

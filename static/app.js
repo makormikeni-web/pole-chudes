@@ -78,6 +78,7 @@
     const newYear=theme==="new-year";
     document.body.classList.toggle("theme-new-year",newYear);
     $("holidayGarland").classList.toggle("hidden",!newYear);
+    $("snowfall").classList.toggle("hidden",!newYear);
     $("themeSelect").value=newYear?"new-year":"classic";
     if(newYear&&!$("holidayGarland").querySelector(".garland-light")){
       const garland=$("holidayGarland");
@@ -92,7 +93,19 @@
         garland.append(bulb);
       }
     }
-    localStorage.setItem("pc-theme",newYear?"new-year":"classic");
+    if(newYear&&!$("snowfall").querySelector(".snowflake")){
+      const snow=$("snowfall");
+      for(let i=0;i<18;i++){
+        const flake=document.createElement("i");
+        flake.className="snowflake";
+        flake.textContent="✦";
+        flake.style.left=`${(i*37)%100}%`;
+        flake.style.setProperty("--duration",`${9+(i%7)*1.7}s`);
+        flake.style.setProperty("--delay",`${-(i%9)*1.8}s`);
+        flake.style.setProperty("--drift",`${(i%2?1:-1)*(16+(i%5)*8)}px`);
+        snow.append(flake);
+      }
+    }
   }
   function drawWheel() {
     const canvas = $("wheelCanvas");
@@ -219,6 +232,7 @@
   }
   function renderHost() {
     $("hostPanel").classList.toggle("hidden", !hostToken);
+    $("themeSettingGroup").classList.toggle("hidden",!hostToken);
     $("hostLobbyActions").classList.toggle("hidden", !hostToken || state.status!=="lobby");
     $("hostAnswerActions").classList.toggle("hidden", !hostToken);
     $("wordGuessed").classList.toggle("hidden",!hostToken||state.status!=="playing");
@@ -252,6 +266,7 @@
     $("roomFooter").classList.toggle("hidden",!!hostToken);
     $("soundToggle").classList.remove("hidden");
     updateSoundButton();
+    applyTheme(state.theme||"classic");
     const current=playerById(state.current_player_id);
     const next=playerById(state.next_player_id);
     $("roundLabel").textContent=`РАУНД ${state.round_number} / 3`;
@@ -314,7 +329,7 @@
   }
   async function enterRoom(code) {
     roomCode=code.toUpperCase();
-    if(!/^\d{4}$/.test(roomCode)&&!/^[A-Z2-9]{5}$/.test(roomCode))throw new Error("Введите четырёхзначный код комнаты");
+    if(!/^\d{4}$/.test(roomCode)&&!/^[A-Z0-9]{5}$/.test(roomCode))throw new Error("Введите четырёхзначный код комнаты");
     const room=await api(`/api/rooms/${roomCode}/state`);
     params.set("room",roomCode);history.replaceState(null,"",`/?${params.toString()}`);
     $("joinRoomCode").textContent=roomCode;
@@ -343,7 +358,7 @@
   $("playerMode").addEventListener("click",()=>{$("playerEntry").classList.toggle("hidden");$("hostEntry").classList.add("hidden");$("homeError").classList.add("hidden");});
   $("hostMode").addEventListener("click",()=>{$("hostEntry").classList.toggle("hidden");$("playerEntry").classList.add("hidden");$("homeError").classList.add("hidden");});
   $("joinByCode").addEventListener("click",async()=>{try{await enterRoom($("roomCodeInput").value.trim());}catch(e){$("homeError").textContent=e.message;$("homeError").classList.remove("hidden");}});
-  $("roomCodeInput").addEventListener("input",()=>{$("roomCodeInput").value=$("roomCodeInput").value.toUpperCase().replace(/[^A-Z2-9]/g,"").slice(0,5);});
+  $("roomCodeInput").addEventListener("input",()=>{$("roomCodeInput").value=$("roomCodeInput").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);});
   $("roomCodeInput").addEventListener("keydown",(e)=>{if(e.key==="Enter")$("joinByCode").click();});
   $("createRoom").addEventListener("click",async()=>{
     const button=$("createRoom");button.disabled=true;
@@ -373,7 +388,7 @@
   $("soundSetting").addEventListener("click",()=>{
     audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
   });
-  $("themeSelect").addEventListener("change",()=>applyTheme($("themeSelect").value));
+  $("themeSelect").addEventListener("change",()=>hostCommand("set_theme",{theme:$("themeSelect").value}));
   document.addEventListener("click",(event)=>{
     if(!event.target.closest(".top-actions"))$("settingsPanel").classList.add("hidden");
   });
@@ -392,7 +407,7 @@
   window.addEventListener("resize",drawWheel);
 
   updateSoundButton();
-  applyTheme(localStorage.getItem("pc-theme")||"classic");
+  applyTheme("classic");
   drawWheel();
   if(roomCode){
     if(!hostToken)hostToken=localStorage.getItem(localKey("host"))||"";
