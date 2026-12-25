@@ -53,6 +53,7 @@ def empty_state(code: str) -> dict[str, Any]:
     return {
         "code": code,
         "status": "lobby",
+        "theme": "classic",
         "paused": False,
         "players": [],
         "queue": [],
@@ -84,6 +85,7 @@ def connect_db() -> None:
 
 def migrate_state(state: dict[str, Any]) -> dict[str, Any]:
     state.setdefault("pending_answer", None)
+    state.setdefault("theme", "classic")
     state.setdefault("round_number", 1)
     state.setdefault("winner_at", None)
     if "winners" not in state:
@@ -448,17 +450,22 @@ async def host_action(request: web.Request) -> web.Response:
     await require_host(request, host_hash)
     body = await request.json()
     action = str(body.get("action", ""))
-    if state.get("spin") and action not in {"pause", "resume", "add_to_queue"}:
+    if state.get("spin") and action not in {"pause", "resume", "add_to_queue", "set_theme"}:
         raise web.HTTPConflict(text="Дождитесь остановки барабана")
     if state.get("pending_answer") and action not in {
-        "answer", "pause", "resume", "add_to_queue",
+        "answer", "pause", "resume", "add_to_queue", "set_theme",
         "add_points", "remove_points", "set_score", "zero_player", "reset_scores",
     }:
         raise web.HTTPConflict(text="Сначала отметьте ответ кнопкой «Правильно» или «Неправильно»")
     players = state["players"]
     queue = state["queue"]
 
-    if action == "answer":
+    if action == "set_theme":
+        theme = body.get("theme")
+        if theme not in {"classic", "new-year"}:
+            raise web.HTTPBadRequest(text="Неизвестный вариант оформления")
+        state["theme"] = theme
+    elif action == "answer":
         correct = body.get("correct")
         if not isinstance(correct, bool):
             raise web.HTTPBadRequest(text="Укажите, верен ли ответ")
