@@ -319,12 +319,13 @@ async def static_files(request: web.Request) -> web.Response:
 
 @routes.post("/api/rooms")
 async def create_room(_: web.Request) -> web.Response:
-    alphabet = string.ascii_uppercase + "23456789"
     host_token = secrets.token_urlsafe(32)
-    for _ in range(10):
-        code = "".join(secrets.choice(alphabet) for _ in range(5))
+    for _ in range(100):
+        code = "".join(secrets.choice(string.digits) for _ in range(4))
         if not await load_room(code):
             break
+    else:
+        raise web.HTTPServiceUnavailable(text="Не удалось создать комнату, попробуйте ещё раз")
     state = empty_state(code)
     await save_room(code, token_hash(host_token), state)
     return web.json_response({"code": code, "host_token": host_token, "state": public_state(state)})
