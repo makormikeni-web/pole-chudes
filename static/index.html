@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07132e">
+  <meta name="description" content="Многопользовательская игра Поле чудес">
+  <title>Поле чудес — играй вместе</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="На главную"><span class="brand-star">✦</span><span>ПОЛЕ <b>ЧУДЕС</b></span></a>
+    <div class="top-actions">
+      <span id="roomBadge" class="room-badge hidden"></span>
+      <button id="soundToggle" class="icon-button hidden" type="button" aria-label="Включить звук">🔇</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="homeView" class="home-view">
+      <div class="hero-copy">
+        <div class="eyebrow"><span></span> БОЛЬШАЯ ИГРА НАЧИНАЕТСЯ</div>
+        <h1>ПОЛЕ<br><em>ЧУДЕС</em></h1>
+        <p>Соберите друзей, вращайте барабан и проверьте, кому сегодня улыбнётся удача!</p>
+        <div class="home-actions">
+          <button id="playerMode" class="button button-gold" type="button">Я игрок <span>→</span></button>
+          <button id="hostMode" class="button button-glass" type="button">Я ведущий <span>✦</span></button>
+        </div>
+        <div id="playerEntry" class="entry-card hidden">
+          <label for="roomCodeInput">Код комнаты</label>
+          <div class="inline-entry"><input id="roomCodeInput" maxlength="5" autocomplete="off" placeholder="Например, A7K2P"><button id="joinByCode" class="button button-gold compact" type="button">Войти</button></div>
+          <small>Или откройте ссылку-приглашение от ведущего.</small>
+        </div>
+        <div id="hostEntry" class="entry-card hidden">
+          <p>Создайте комнату — ссылка для игроков будет готова сразу.</p>
+          <button id="createRoom" class="button button-gold compact" type="button">Создать комнату <span>✦</span></button>
+        </div>
+        <div id="homeError" class="error-text hidden"></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="hero-medallion"><span>КРУТИ</span><strong>✦</strong><span>И ВЫИГРЫВАЙ</span></div>
+        <span class="spark spark-a">✦</span><span class="spark spark-b">✧</span><span class="spark spark-c">✦</span>
+      </div>
+    </section>
+
+    <section id="joinView" class="join-view hidden">
+      <div class="join-card panel">
+        <div class="eyebrow"><span></span> КОМНАТА <b id="joinRoomCode"></b></div>
+        <h2>Войдите в игру</h2>
+        <p>Как вас представить на игровом табло?</p>
+        <form id="joinForm">
+          <label for="playerName">Ваше имя</label>
+          <input id="playerName" maxlength="24" autocomplete="nickname" required placeholder="Например, Анна">
+          <button class="button button-gold full" type="submit">Войти в игру <span>→</span></button>
+        </form>
+        <div id="joinError" class="error-text hidden"></div>
+      </div>
+    </section>
+
+    <section id="gameView" class="game-view hidden">
+      <div class="game-grid">
+        <aside class="score-panel panel">
+          <div class="panel-heading"><div><span class="eyebrow">ТАБЛО ИГРЫ</span><h2>🏆 Счёт игроков</h2></div><span id="playerCount" class="count-pill">0</span></div>
+          <ol id="scoreList" class="score-list"></ol>
+          <div id="emptyScores" class="empty-note">Игроки скоро появятся здесь</div>
+          <div class="score-footer"><span class="live-dot"></span> Обновляется в реальном времени</div>
+        </aside>
+
+        <div class="stage">
+          <div class="stage-heading">
+            <div class="eyebrow"><span></span><span id="stageLabel">ЗАЛ ОЖИДАНИЯ</span></div>
+            <div id="stageMessage" class="stage-message">Ожидаем начала игры</div>
+          </div>
+          <div class="wheel-wrap">
+            <div class="wheel-halo"></div>
+            <div class="pointer"><span></span></div>
+            <div id="wheel" class="wheel"><canvas id="wheelCanvas" aria-label="Игровой барабан"></canvas><div class="wheel-center"><span>ПОЛЕ</span><b>✦</b><span>ЧУДЕС</span></div></div>
+            <div id="bankruptFlash" class="bankrupt-flash hidden">БАНКРОТ!</div>
+          </div>
+          <div id="resultBanner" class="result-banner hidden"></div>
+          <div class="turn-line"><span class="turn-icon">✦</span><span id="turnText">Подключайтесь к игре</span></div>
+          <button id="spinButton" class="button button-spin hidden" type="button" disabled>Крутить барабан <span>⟳</span></button>
+          <div id="waitingText" class="waiting-text">Поделитесь ссылкой и дождитесь игроков</div>
+          <div id="pausedNotice" class="paused-notice hidden">⏸ Игра на паузе</div>
+        </div>
+
+        <aside id="hostPanel" class="host-panel panel hidden">
+          <div class="panel-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ</span><h2>Пульт ведущего</h2></div><span class="host-crown">♛</span></div>
+          <div class="invite-box"><span>Код комнаты</span><strong id="hostRoomCode"></strong><button id="copyInvite" class="button button-small" type="button">Копировать ссылку игрокам</button><button id="copyHostLink" class="button button-small danger-outline" type="button">Скопировать секретную ссылку ведущего</button></div>
+          <div id="hostLobbyActions" class="host-actions"><button data-host-action="start" class="button button-gold full" type="button">Начать игру <span>▶</span></button></div>
+          <div id="hostGameActions" class="host-actions hidden">
+            <div class="button-row"><button data-host-action="pause" class="button button-glass full" type="button">⏸ Пауза</button><button data-host-action="resume" class="button button-glass full hidden" type="button">▶ Продолжить</button></div>
+            <button data-host-action="next" class="button button-glass full" type="button">Передать ход следующему →</button>
+          </div>
+          <div class="host-section"><h3>Очередь ходов</h3><ol id="queueList" class="queue-list"></ol><button id="saveOrder" class="button button-small hidden" type="button">Сохранить порядок</button></div>
+          <div class="host-section"><h3>Игрок</h3><select id="targetPlayer" aria-label="Выберите игрока"><option value="">Выберите игрока</option></select>
+            <div class="button-row"><button id="addQueue" class="button button-small" type="button">В очередь</button><button id="chooseTurn" class="button button-small" type="button">Сделать ходящим</button></div>
+            <div class="score-tools"><input id="scoreAmount" type="number" min="0" max="1000000" value="500" aria-label="Количество очков"><button data-score-action="add_points" class="button button-small" type="button">+ Очки</button><button data-score-action="remove_points" class="button button-small" type="button">− Очки</button><button data-score-action="set_score" class="button button-small" type="button">Установить</button></div>
+            <button id="zeroPlayer" class="button button-small danger-outline full" type="button">Обнулить счёт выбранного</button>
+            <button id="removePlayer" class="button button-small danger-outline full" type="button">Удалить игрока</button>
+          </div>
+          <div class="host-section"><h3>Раунд</h3><div class="button-row"><button id="resetScores" class="button button-small danger-outline full" type="button">Сбросить все очки</button><button id="endGame" class="button button-small danger-outline full" type="button">Завершить игру</button></div><button id="newGame" class="button button-small full" type="button">Начать новую игру</button></div>
+          <div class="host-section"><h3>Последние ходы</h3><ol id="historyList" class="history-list"></ol><div id="emptyHistory" class="empty-note">Ходов пока нет</div></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
