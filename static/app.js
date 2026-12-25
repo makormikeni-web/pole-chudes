@@ -15,6 +15,7 @@
   let reconnectTimer = null;
   let animationFrame = 0;
   let currentSpinId = "";
+  let wheelReady = false;
   let lastResolvedResultId = "";
   let firstState = true;
   let serverClockOffset = 0;
@@ -103,6 +104,7 @@
     gradient.addColorStop(.78,"rgba(255,255,255,0)");
     gradient.addColorStop(1,"rgba(255,247,205,.36)");
     ctx.fillStyle = gradient; ctx.fillRect(0,0,size,size);
+    wheelReady = true;
   }
   function easeInOutCubic(t) { return t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; }
   function serverNow() { return Date.now() + serverClockOffset; }
@@ -206,7 +208,12 @@
   function renderHost() {
     $("hostPanel").classList.toggle("hidden", !hostToken);
     $("hostLobbyActions").classList.toggle("hidden", !hostToken || state.status!=="lobby");
-    $("hostAnswerActions").classList.toggle("hidden", !hostToken || !state.pending_answer);
+    $("hostAnswerActions").classList.toggle("hidden", !hostToken);
+    $("hostAnswerPrompt").textContent=state.pending_answer
+      ? "Ответ игрока: отметьте результат"
+      : state.status==="lobby"
+        ? "Кнопки ответа активируются после начала игры"
+        : "Отметьте ответ после остановки барабана";
     if (!hostToken) return;
     $("hostRoomCode").textContent=roomCode;
     $("hostGameActions").classList.toggle("hidden",state.status!=="playing");
@@ -238,8 +245,10 @@
   }
   function render() {
     if (!state) return;
+    if (!wheelReady) drawWheel();
     document.title=`Поле чудес · ${roomCode}`;
-    $("roomBadge").classList.add("hidden");
+    $("roomBadge").textContent=hostToken?"ПУЛЬТ ВЕДУЩЕГО":"ЭКРАН ИГРОКА";
+    $("roomBadge").classList.remove("hidden");
     $("roomFooterCode").textContent=roomCode;
     $("soundToggle").classList.remove("hidden");
     $("stageLabel").textContent=state.status==="lobby"?"ЗАЛ ОЖИДАНИЯ":state.status==="ended"?"ИГРА ЗАВЕРШЕНА":state.paused?"ПАУЗА":"ИГРА ИДЁТ";
