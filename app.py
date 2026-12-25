@@ -18,8 +18,8 @@ from typing import Any
 from aiohttp import web
 
 SECTORS: list[int | str] = [
-    100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700,
-    750, 800, 900, 1000, 1500, 2000, "БАНКРОТ", "ПЛЮС",
+    100, 150, 200, 250, 300, "БАНКРОТ", 350, 400, 450, 500, 550, 600,
+    "+", 650, 700, 750, 800, 900, 1000, 1500, 2000,
 ]
 SPIN_MS = 6200
 DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).parent / "data"))
@@ -58,6 +58,7 @@ def empty_state(code: str) -> dict[str, Any]:
         "queue": [],
         "turn_index": 0,
         "spin": None,
+        "pending_answer": None,
         "last_result": None,
         "history": [],
         "wheel_rotation": 0,
@@ -209,28 +210,55 @@ def finalize_spin(state: dict[str, Any]) -> None:
         return
     player = get_player(state, spin["player_id"])
     if player:
-        sector = spin["sector"]
+        pending = {
+            "id": spin["id"], "player_id": player["id"], "player_name": player["name"],
+            "sector": spin["sector"], "score_before": player["score"],
+            "spun_at": now_ms(), "rotation": spin["target_rotation"] % 360,
+        }
+        state["pending_answer"] = pending
+        state["last_result"] = {**pending, "status": "awaiting_answer"}
+    state["wheel_rotation"] = spin["target_rotation"] % 360
+    state["spin"] = None
+
+
+def resolve_answer(state: dict[str, Any], correct: bool) -> dict[str, Any]:
+    pending = state.get("pending_answer")
+    if not pending:
+        raise ValueError("Нет результата, ожидающего ответа")
+    player = get_player(state, pending["player_id"])
+    if not player:
+        raise ValueError("Игрок результата больше не находится в комнате")
+
+    score_before = player["score"]
+    sector = pending["sector"]
+    delta = 0
+    if correct:
         if sector == "БАНКРОТ":
             player["score"] = 0
-            delta = -spin["old_score"]
-        elif sector == "ПЛЮС":
+            delta = -score_before
+        elif sector == "+":
             player["score"] += 500
             delta = 500
         else:
-            player["score"] += int(sector)
             delta = int(sector)
-        result = {
-            "id": spin["id"], "player_id": player["id"], "player_name": player["name"],
-            "sector": sector, "delta": delta, "score": player["score"],
-            "at": now_ms(), "rotation": spin["target_rotation"] % 360,
-        }
-        state["last_result"] = result
-        state["history"].insert(0, result)
-        state["history"] = state["history"][:30]
-    state["wheel_rotation"] = spin["target_rotation"] % 360
-    state["spin"] = None
-    if state["status"] == "playing" and state["queue"]:
+            player["score"] += delta
+    elif state["queue"]:
         state["turn_index"] = (state["turn_index"] + 1) % len(state["queue"])
+
+    result = {
+        **pending,
+        "status": "correct" if correct else "incorrect",
+        "correct": correct,
+        "delta": delta,
+        "score": player["score"],
+        "resolved_at": now_ms(),
+        "at": now_ms(),
+    }
+    state["pending_answer"] = None
+    state["last_result"] = result
+    state["history"].insert(0, result)
+    state["history"] = state["history"][:30]
+    return result
 
 
 async def reconcile_spin(code: str, host_hash: str, state: dict[str, Any]) -> bool:
@@ -366,6 +394,8 @@ async def spin(request: web.Request) -> web.Response:
         raise web.HTTPConflict(text="Игра сейчас не принимает ход")
     if state.get("spin"):
         raise web.HTTPConflict(text="Барабан уже вращается")
+    if state.get("pending_answer"):
+        raise web.HTTPConflict(text="Сначала дождитесь оценки ответа ведущим")
     if not state["queue"] or current_player(state)["id"] != player_id:
         raise web.HTTPForbidden(text="Сейчас ход другого игрока")
     sector_index = secrets.randbelow(len(SECTORS))
@@ -379,7 +409,6 @@ async def spin(request: web.Request) -> web.Response:
         "id": str(uuid.uuid4()), "player_id": player_id, "player_name": player["name"],
         "sector": sector, "sector_index": sector_index, "started_at": now_ms(),
         "duration": SPIN_MS, "from_rotation": start_rotation, "target_rotation": target_rotation,
-        "old_score": player["score"],
     }
     await save_room(code, host_hash, state)
     spin_tasks[code] = asyncio.create_task(finish_spin(
@@ -399,15 +428,29 @@ async def host_action(request: web.Request) -> web.Response:
     action = str(body.get("action", ""))
     if state.get("spin") and action not in {"pause", "resume", "add_to_queue"}:
         raise web.HTTPConflict(text="Дождитесь остановки барабана")
+    if state.get("pending_answer") and action not in {
+        "answer", "pause", "resume", "add_to_queue",
+        "add_points", "remove_points", "set_score", "zero_player", "reset_scores",
+    }:
+        raise web.HTTPConflict(text="Сначала отметьте ответ кнопкой «Правильно» или «Неправильно»")
     players = state["players"]
     queue = state["queue"]
 
-    if action == "start":
+    if action == "answer":
+        correct = body.get("correct")
+        if not isinstance(correct, bool):
+            raise web.HTTPBadRequest(text="Укажите, верен ли ответ")
+        try:
+            resolve_answer(state, correct)
+        except ValueError as exc:
+            raise web.HTTPConflict(text=str(exc)) from exc
+    elif action == "start":
         if state["status"] != "lobby" or not queue:
             raise web.HTTPConflict(text="Добавьте игроков перед началом игры")
         state["status"] = "playing"
         state["paused"] = False
         state["turn_index"] = 0
+        state["pending_answer"] = None
     elif action == "pause":
         if state["status"] != "playing":
             raise web.HTTPConflict(text="Игра ещё не началась")
@@ -479,6 +522,7 @@ async def host_action(request: web.Request) -> web.Response:
         state["status"] = "lobby"
         state["paused"] = False
         state["spin"] = None
+        state["pending_answer"] = None
         state["last_result"] = None
         state["history"] = []
         state["wheel_rotation"] = 0
