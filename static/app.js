@@ -71,7 +71,7 @@
     oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
   }
   function updateSoundButton() {
-    $("soundToggle").textContent = "⚙️";
+    $("soundToggle").innerHTML = '<svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 2.8v3.1M12 18.1v3.1M2.8 12h3.1M18.1 12h3.1M5.5 5.5l2.2 2.2M16.3 16.3l2.2 2.2M18.5 5.5l-2.2 2.2M7.7 16.3l-2.2 2.2"></path></svg>';
     $("soundToggle").setAttribute("aria-label", "Настройки");
     const setting=$("soundSetting");
     if(setting)setting.textContent=`Звук: ${audioEnabled ? "включён" : "выключен"}`;
@@ -188,6 +188,11 @@
     }
   }
   function celebrate(result) {
+    const chestAward=result.correct&&result.chests_awarded===3;
+    if(chestAward){
+      confetti(85);
+      [587,740,880].forEach((frequency,index)=>setTimeout(()=>tone(frequency,.25,"triangle",.06),index*120));
+    }
     if (!result.correct) {
       tone(300,.16,"triangle",.04,220);
       toast("Неверно — баллы не изменились, ход переходит дальше");
@@ -195,11 +200,11 @@
       $("bankruptFlash").classList.remove("hidden");
       setTimeout(() => $("bankruptFlash").classList.add("hidden"), 2300);
       tone(280,.5,"sawtooth",.08,65);
-      toast(`БАНКРОТ! ${result.player_name} теряет все очки!`);
+      toast(chestAward?`${result.player_name} — 3 шкатулки! Ведущий выносит их в реальной жизни.`:`БАНКРОТ! ${result.player_name} теряет все очки!`);
     } else {
       tone(740,.2,"sine",.06,1100);
       if (Number(result.delta) >= 1000) { confetti(); tone(880,.3,"triangle",.06,1450); }
-      toast(`${result.player_name} — ${result.sector === "+" ? "+500 очков" : `+${result.delta} очков`}`);
+      toast(chestAward?`${result.player_name} — 3 шкатулки! Ведущий выносит их в реальной жизни.`:`${result.player_name} — ${result.sector === "+" ? "+500 очков" : `+${result.delta} очков`}`);
     }
   }
   function celebrateWinner(winners) {
@@ -313,7 +318,9 @@
       $("resultBanner").classList.remove("hidden");
     } else if(state.last_result){
       const r=state.last_result;
-      $("resultBanner").textContent=!r.correct?`${r.player_name} — неверно, очки не изменились`:r.sector==="БАНКРОТ"?`БАНКРОТ! ${r.player_name} теряет все очки!`:`${r.player_name} — ${r.sector==="+"?"+500 очков":`${r.sector} очков`}`;
+      $("resultBanner").textContent=r.correct&&r.chests_awarded===3
+        ? `${r.player_name} получает 3 шкатулки — ведущий выносит их в реальной жизни!`
+        : !r.correct?`${r.player_name} — неверно, очки не изменились`:r.sector==="БАНКРОТ"?`БАНКРОТ! ${r.player_name} теряет все очки!`:`${r.player_name} — ${r.sector==="+"?"+500 очков":`${r.sector} очков`}`;
       $("resultBanner").classList.remove("hidden");
     } else $("resultBanner").classList.add("hidden");
     if(state.spin&&state.spin.id!==currentSpinId) animateSpin(state.spin);
