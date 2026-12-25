@@ -28,6 +28,7 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(created.status, 200)
         self.room = await created.json()
         self.code = self.room["code"]
+        self.assertRegex(self.code, r"^\d{4}$")
         self.token = self.room["host_token"]
         self.host_headers = {"Authorization": f"Bearer {self.token}"}
         self.websockets = []
