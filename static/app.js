@@ -71,7 +71,7 @@
     oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
   }
   function updateSoundButton() {
-    $("soundToggle").innerHTML = '<svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 2.8v3.1M12 18.1v3.1M2.8 12h3.1M18.1 12h3.1M5.5 5.5l2.2 2.2M16.3 16.3l2.2 2.2M18.5 5.5l-2.2 2.2M7.7 16.3l-2.2 2.2"></path></svg>';
+    $("soundToggle").innerHTML = '<svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2.8 1.4-.2 1.1 2.1a7.7 7.7 0 0 1 1.6.7l2.3-.7 1 1.1-.9 2.2c.3.5.5 1 .6 1.6l2 1.3-.2 1.5-2.2.9a7.5 7.5 0 0 1-.7 1.6l.7 2.3-1.1 1-2.2-.9a7.5 7.5 0 0 1-1.6.6l-1.3 2-1.5-.2-.9-2.2a7.7 7.7 0 0 1-1.6-.7l-2.3.7-1-1.1.9-2.2a7.5 7.5 0 0 1-.6-1.6l-2-1.3.2-1.5 2.2-.9c.1-.6.4-1.1.7-1.6l-.7-2.3 1.1-1 2.2.9a7.5 7.5 0 0 1 1.6-.6z"></path><circle cx="11.8" cy="12" r="3"></circle></svg>';
     $("soundToggle").setAttribute("aria-label", "Настройки");
     const setting=$("soundSetting");
     if(setting)setting.textContent=`Звук: ${audioEnabled ? "включён" : "выключен"}`;
@@ -126,7 +126,7 @@
       ctx.beginPath(); ctx.moveTo(center,center); ctx.arc(center,center,radius-1,start,end); ctx.closePath();
       const isBankrupt = value === "БАНКРОТ";
       ctx.fillStyle = isBankrupt ? "#11131b" : palette[i]; ctx.fill();
-      ctx.strokeStyle = "rgba(255,244,211,.62)"; ctx.lineWidth = Math.max(1, dpr * .8); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,225,164,.72)"; ctx.lineWidth = Math.max(1, dpr * 1.05); ctx.stroke();
       const angle = start + slice / 2;
       ctx.save(); ctx.translate(center,center); ctx.rotate(angle);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
@@ -134,14 +134,28 @@
       const cssFontSize = isBankrupt ? 9 : value === "+" ? 20 : Math.max(12, Math.min(17, box.width * .037));
       ctx.font = `900 ${cssFontSize * dpr}px Manrope, sans-serif`;
       ctx.fillStyle = isBankrupt ? "#fff" : "#fff8e8";
-      ctx.shadowColor = isBankrupt ? "#fff8" : "#fff8";
-      ctx.shadowBlur = dpr * .8;
+      ctx.shadowColor = "rgba(0,0,0,.75)";
+      ctx.shadowBlur = dpr * 1.5;
+      ctx.shadowOffsetY = dpr;
       ctx.fillText(String(value), radius * .86, 0);
       ctx.restore();
     });
+    ctx.beginPath();ctx.arc(center,center,radius*.965,0,Math.PI*2);
+    ctx.strokeStyle="#f2d18a";ctx.lineWidth=2*dpr;ctx.stroke();
+    ctx.beginPath();ctx.arc(center,center,radius*.58,0,Math.PI*2);
+    ctx.strokeStyle="rgba(255,222,157,.42)";ctx.lineWidth=1.15*dpr;ctx.stroke();
+    for(let i=0;i<SECTORS.length;i++){
+      const angle=-Math.PI/2+i*slice;
+      const x=center+Math.cos(angle)*radius*.945;
+      const y=center+Math.sin(angle)*radius*.945;
+      ctx.beginPath();ctx.arc(x,y,2.1*dpr,0,Math.PI*2);
+      ctx.fillStyle="#f5d894";ctx.fill();
+      ctx.strokeStyle="#463820";ctx.lineWidth=.8*dpr;ctx.stroke();
+    }
     const gradient = ctx.createRadialGradient(center,center,0,center,center,radius*.98);
-    gradient.addColorStop(.78,"rgba(255,255,255,0)");
-    gradient.addColorStop(1,"rgba(255,247,205,.36)");
+    gradient.addColorStop(.08,"rgba(255,247,222,.10)");
+    gradient.addColorStop(.72,"rgba(255,255,255,0)");
+    gradient.addColorStop(1,"rgba(3,9,24,.24)");
     ctx.fillStyle = gradient; ctx.fillRect(0,0,size,size);
     wheelReady = true;
   }

@@ -45,6 +45,12 @@ body.theme-new-year .brand-star{color:#ff737b}
 @keyframes holiday-glow{from{opacity:.62;filter:brightness(.85)}to{opacity:1;filter:brightness(1.35)}}
 @keyframes snow-fall{to{transform:translate3d(var(--drift),110vh,0) rotate(360deg)}}
 @keyframes round-reveal{0%{opacity:0;transform:scale(1.08)}12%{opacity:1;transform:scale(1)}78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.97)}}
+.icon-button{width:40px;height:40px;flex-basis:40px;color:#182844;background:linear-gradient(145deg,#ffe6a0,#dfa13d);border:2px solid #fff0bd;box-shadow:0 3px 12px #0005,inset 0 1px #fff}
+.settings-icon{width:23px;height:23px;stroke-width:1.75}
+.wheel-halo{filter:none;opacity:.5}
+.wheel{filter:drop-shadow(0 8px 12px #0009)}
+.wheel::before{border-width:4px;box-shadow:0 0 0 1px #fff3c366,0 0 8px #e7ac4640}
+.pointer{border-top-color:#bd4d58;filter:drop-shadow(0 2px 2px #0009)}
 .top-actions{flex:0 0 auto}.room-badge{white-space:nowrap}.icon-button{flex:0 0 38px;display:grid;place-items:center;line-height:1;padding:0}
 .settings-icon{display:block;width:21px;height:21px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .snowfall{z-index:0}.snowflake{opacity:.42}
