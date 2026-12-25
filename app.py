@@ -60,6 +60,7 @@ def empty_state(code: str) -> dict[str, Any]:
         "spin": None,
         "pending_answer": None,
         "last_result": None,
+        "winner": None,
         "history": [],
         "wheel_rotation": 0,
         "created_at": now_ms(),
@@ -449,8 +450,9 @@ async def host_action(request: web.Request) -> web.Response:
             raise web.HTTPConflict(text="Добавьте игроков перед началом игры")
         state["status"] = "playing"
         state["paused"] = False
-        state["turn_index"] = 0
+        state["turn_index"] %= len(queue)
         state["pending_answer"] = None
+        state["winner"] = None
     elif action == "pause":
         if state["status"] != "playing":
             raise web.HTTPConflict(text="Игра ещё не началась")
@@ -516,14 +518,23 @@ async def host_action(request: web.Request) -> web.Response:
             raise web.HTTPConflict(text="Игрок уже в очереди")
         queue.append(player_id)
     elif action == "end":
+        if state["status"] != "playing":
+            raise web.HTTPConflict(text="Начните игру перед завершением")
+        winner = get_player(state, str(body.get("player_id", "")))
+        if not winner:
+            raise web.HTTPBadRequest(text="Выберите победителя из списка игроков")
         state["status"] = "ended"
         state["paused"] = False
+        state["winner"] = {
+            "id": winner["id"], "name": winner["name"], "score": winner["score"],
+        }
     elif action == "new_game":
         state["status"] = "lobby"
         state["paused"] = False
         state["spin"] = None
         state["pending_answer"] = None
         state["last_result"] = None
+        state["winner"] = None
         state["history"] = []
         state["wheel_rotation"] = 0
         for player in players:
