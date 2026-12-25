@@ -16,6 +16,7 @@
   let reconnectTimer = null;
   let animationFrame = 0;
   let currentSpinId = "";
+  let roundSplashTimer = null;
   let wheelReady = false;
   let lastResolvedResultId = "";
   let lastWinnerKey = "";
@@ -205,6 +206,15 @@
       setTimeout(()=>tone(frequency,.48,"triangle",.075),index*180);
     });
   }
+  function showRoundSplash(roundNumber) {
+    const splash=$("roundSplash");
+    $("roundSplashNumber").textContent=String(roundNumber);
+    splash.classList.add("hidden");
+    void splash.offsetWidth;
+    splash.classList.remove("hidden");
+    clearTimeout(roundSplashTimer);
+    roundSplashTimer=setTimeout(()=>splash.classList.add("hidden"),2900);
+  }
   function playerById(id) { return state?.players.find((player) => player.id === id); }
   function renderScores() {
     const list = $("scoreList");
@@ -277,6 +287,7 @@
     else if(state.pending_answer) $("stageMessage").textContent="Ведущий оценивает ответ";
     else $("stageMessage").textContent=current?`Сейчас ходит: ${current.name}`:"Ожидаем игроков в очереди";
     const ended=state.status==="ended";
+    if(ended){clearTimeout(roundSplashTimer);$("roundSplash").classList.add("hidden");}
     $("stageHeading").classList.toggle("hidden",ended);
     $("wheelWrap").classList.toggle("hidden",ended);
     const winners=state.winners||[];
@@ -306,8 +317,11 @@
   }
   function onState(nextState) {
     const isInitial=firstState;
+    const previousStatus=state?.status;
+    const previousRound=state?.round_number;
     if(Number.isFinite(nextState.server_time))serverClockOffset=nextState.server_time-Date.now();
     state=nextState;
+    if(state.status==="playing"&&(previousStatus!=="playing"||previousRound!==state.round_number))showRoundSplash(state.round_number);
     if(isInitial){firstState=false;}
     else if(state.last_result?.id&&state.last_result.resolved_at&&state.last_result.id!==lastResolvedResultId)celebrate(state.last_result);
     if(state.last_result?.resolved_at)lastResolvedResultId=state.last_result.id;
@@ -342,7 +356,7 @@
         const result=await api(`/api/rooms/${roomCode}/join`,{method:"POST",body:JSON.stringify({name:playerName,player_token:playerToken})});
         playerId=result.player_id;playerToken=result.player_token;
         localStorage.setItem(localKey("player_token"),playerToken);
-        state=result.state;show("gameView");render();connectSocket();
+        state=result.state;show("gameView");if(state.status==="playing")showRoundSplash(state.round_number);render();connectSocket();
       }catch{localStorage.removeItem(localKey("player_token"));localStorage.removeItem(localKey("player"));localStorage.removeItem(localKey("name"));playerId="";playerToken="";}
     }
   }
@@ -373,7 +387,7 @@
       const result=await api(`/api/rooms/${roomCode}/join`,{method:"POST",body:JSON.stringify({name,player_token:savedToken||undefined})});
       playerId=result.player_id;playerToken=result.player_token;playerName=name;
       localStorage.setItem(localKey("player_token"),playerToken);localStorage.setItem(localKey("name"),name);
-      state=result.state;show("gameView");render();connectSocket();
+      state=result.state;show("gameView");if(state.status==="playing")showRoundSplash(state.round_number);render();connectSocket();
     }catch(error){$("joinError").textContent=error.message;$("joinError").classList.remove("hidden");}
   });
   $("spinButton").addEventListener("click",async()=>{
@@ -415,7 +429,7 @@
       localStorage.setItem(localKey("host"),hostToken);
       history.replaceState(null,"",`/?room=${roomCode}`);
       $("joinRoomCode").textContent=roomCode;show("gameView");
-      api(`/api/rooms/${roomCode}/host-check`).then(()=>api(`/api/rooms/${roomCode}/state`)).then((fresh)=>{state=fresh;firstState=false;lastResolvedResultId=fresh.last_result?.resolved_at?fresh.last_result.id:"";render();connectSocket();}).catch(()=>{show("homeView");$("homeError").textContent="Ссылка ведущего недействительна или комната не найдена";$("homeError").classList.remove("hidden");});
+      api(`/api/rooms/${roomCode}/host-check`).then(()=>api(`/api/rooms/${roomCode}/state`)).then((fresh)=>{state=fresh;firstState=false;lastResolvedResultId=fresh.last_result?.resolved_at?fresh.last_result.id:"";if(fresh.status==="playing")showRoundSplash(fresh.round_number);render();connectSocket();}).catch(()=>{show("homeView");$("homeError").textContent="Не удалось открыть кабинет ведущего";$("homeError").classList.remove("hidden");});
     }else{
       enterRoom(roomCode).catch((e)=>{show("homeView");$("homeError").textContent=e.message;$("homeError").classList.remove("hidden");});
     }

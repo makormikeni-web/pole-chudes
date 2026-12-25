@@ -26,6 +26,12 @@ input,select{color:#f9f4e9;border:1px solid rgba(196,213,243,.17);background:#08
 .winner-screen strong{color:var(--gold);font-size:clamp(40px,8vw,92px);font-weight:900;text-shadow:0 0 34px #ffc857aa,0 6px 25px #0008}
 .winner-screen b{color:#fff1c8;font-size:clamp(18px,3vw,28px);letter-spacing:.2em}
 .round-label{margin:0 auto 8px;color:#edc76e;font-size:11px;font-weight:900;letter-spacing:.22em;text-align:center}
+.round-splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;background:radial-gradient(circle at 50% 40%,#284b7d 0%,#10274b 48%,#07132e 100%);color:#fff3d4;text-align:center;pointer-events:none}
+.round-splash:not(.hidden){animation:round-reveal 2.8s ease both}
+.round-splash span{color:#f3d37e;font-size:clamp(12px,2vw,18px);font-weight:900;letter-spacing:.28em}
+.round-splash b{font-size:clamp(28px,6vw,64px);letter-spacing:.18em;text-shadow:0 6px 24px #0008}
+.round-splash strong{color:var(--gold);font-size:clamp(110px,28vw,280px);font-weight:1000;line-height:.8;text-shadow:0 0 34px #ffc85788,0 12px 35px #0008}
+.round-splash i{margin-top:12px;color:#e3efdb;font-size:clamp(13px,2vw,20px);font-style:normal;font-weight:800;letter-spacing:.22em}
 .settings-popover label{display:block;margin:14px 0 6px;color:#c5d0e4;font-size:10px;font-weight:700}
 .settings-popover select{width:100%;padding:9px 10px;font-size:11px}
 .holiday-garland{position:fixed;z-index:5;top:0;left:0;right:0;height:68px;overflow:hidden;pointer-events:none}
@@ -38,3 +44,4 @@ body.theme-new-year .ambient-one{background:#b8293e}
 body.theme-new-year .brand-star{color:#ff737b}
 @keyframes holiday-glow{from{opacity:.62;filter:brightness(.85)}to{opacity:1;filter:brightness(1.35)}}
 @keyframes snow-fall{to{transform:translate3d(var(--drift),110vh,0) rotate(360deg)}}
+@keyframes round-reveal{0%{opacity:0;transform:scale(1.08)}12%{opacity:1;transform:scale(1)}78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.97)}}
