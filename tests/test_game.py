@@ -154,6 +154,27 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(state["history"]), 2)
         game.SPIN_MS = 6200
 
+    async def test_bankrupt_resets_score_and_passes_turn_without_answer_prompt(self):
+        anna = await self.create_player("Анна")
+        maxim = await self.create_player("Максим")
+        await self.host("set_score", player_id=anna["player_id"], amount=1250)
+        await self.host("start")
+        game.SPIN_MS = 20
+        with patch.object(game.secrets, "randbelow", return_value=game.SECTORS.index("БАНКРОТ")):
+            response = await self.client.post(
+                f"/api/rooms/{self.code}/spin",
+                json={"player_token": anna["player_token"]},
+            )
+        self.assertEqual(response.status, 200)
+        await asyncio.sleep(.05)
+        state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
+        self.assertIsNone(state["pending_answer"])
+        self.assertEqual(state["players"][0]["score"], 0)
+        self.assertEqual(state["current_player_id"], maxim["player_id"])
+        self.assertEqual(state["last_result"]["sector"], "БАНКРОТ")
+        self.assertEqual(state["last_result"]["delta"], -1250)
+        game.SPIN_MS = 6200
+
     async def test_websocket_broadcasts_join_and_game_state(self):
         first = await self.create_player("Пётр")
         player_ws = await self.client.ws_connect(
