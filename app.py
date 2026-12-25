@@ -64,6 +64,9 @@ def empty_state(code: str) -> dict[str, Any]:
         "round_number": 1,
         "winners": [],
         "winner_at": None,
+        "correct_streak_player_id": None,
+        "correct_streak": 0,
+        "chest_awarded_in_streak": False,
         "history": [],
         "wheel_rotation": 0,
         "created_at": now_ms(),
@@ -88,6 +91,9 @@ def migrate_state(state: dict[str, Any]) -> dict[str, Any]:
     state.setdefault("theme", "classic")
     state.setdefault("round_number", 1)
     state.setdefault("winner_at", None)
+    state.setdefault("correct_streak_player_id", None)
+    state.setdefault("correct_streak", 0)
+    state.setdefault("chest_awarded_in_streak", False)
     if "winners" not in state:
         old_winner = state.pop("winner", None)
         state["winners"] = [old_winner] if old_winner else []
@@ -255,7 +261,17 @@ def resolve_answer(state: dict[str, Any], correct: bool) -> dict[str, Any]:
     score_before = player["score"]
     sector = pending["sector"]
     delta = 0
+    chests_awarded = 0
     if correct:
+        if state.get("correct_streak_player_id") == player["id"]:
+            state["correct_streak"] = int(state.get("correct_streak", 0)) + 1
+        else:
+            state["correct_streak_player_id"] = player["id"]
+            state["correct_streak"] = 1
+            state["chest_awarded_in_streak"] = False
+        if state["correct_streak"] >= 3 and not state["chest_awarded_in_streak"]:
+            chests_awarded = 3
+            state["chest_awarded_in_streak"] = True
         if sector == "БАНКРОТ":
             player["score"] = 0
             delta = -score_before
@@ -265,14 +281,19 @@ def resolve_answer(state: dict[str, Any], correct: bool) -> dict[str, Any]:
         else:
             delta = int(sector)
             player["score"] += delta
-    elif state["queue"]:
-        state["turn_index"] = (state["turn_index"] + 1) % len(state["queue"])
+    else:
+        state["correct_streak_player_id"] = None
+        state["correct_streak"] = 0
+        state["chest_awarded_in_streak"] = False
+        if state["queue"]:
+            state["turn_index"] = (state["turn_index"] + 1) % len(state["queue"])
 
     result = {
         **pending,
         "status": "correct" if correct else "incorrect",
         "correct": correct,
         "delta": delta,
+        "chests_awarded": chests_awarded,
         "score": player["score"],
         "resolved_at": now_ms(),
         "at": now_ms(),
@@ -483,6 +504,9 @@ async def host_action(request: web.Request) -> web.Response:
         state["round_number"] = 1
         state["winners"] = []
         state["winner_at"] = None
+        state["correct_streak_player_id"] = None
+        state["correct_streak"] = 0
+        state["chest_awarded_in_streak"] = False
     elif action == "pause":
         if state["status"] != "playing":
             raise web.HTTPConflict(text="Игра ещё не началась")
@@ -499,6 +523,11 @@ async def host_action(request: web.Request) -> web.Response:
         target = str(body.get("player_id", ""))
         if target not in queue:
             raise web.HTTPBadRequest(text="Игрока нет в очереди")
+        previous = current_player(state)
+        if not previous or previous["id"] != target:
+            state["correct_streak_player_id"] = None
+            state["correct_streak"] = 0
+            state["chest_awarded_in_streak"] = False
         state["turn_index"] = queue.index(target)
     elif action == "reorder":
         order = body.get("order")
@@ -531,6 +560,10 @@ async def host_action(request: web.Request) -> web.Response:
         if not get_player(state, player_id):
             raise web.HTTPBadRequest(text="Игрок не найден")
         old_index = queue.index(player_id) if player_id in queue else -1
+        if state.get("correct_streak_player_id") == player_id:
+            state["correct_streak_player_id"] = None
+            state["correct_streak"] = 0
+            state["chest_awarded_in_streak"] = False
         players[:] = [p for p in players if p["id"] != player_id]
         if player_id in queue:
             queue.remove(player_id)
@@ -554,6 +587,9 @@ async def host_action(request: web.Request) -> web.Response:
             raise web.HTTPConflict(text="Сначала завершите текущий ход")
         state["last_result"] = None
         state["history"] = []
+        state["correct_streak_player_id"] = None
+        state["correct_streak"] = 0
+        state["chest_awarded_in_streak"] = False
         if state["round_number"] < 3:
             state["round_number"] += 1
             state["turn_index"] = 0
@@ -575,6 +611,9 @@ async def host_action(request: web.Request) -> web.Response:
         state["round_number"] = 1
         state["winners"] = []
         state["winner_at"] = None
+        state["correct_streak_player_id"] = None
+        state["correct_streak"] = 0
+        state["chest_awarded_in_streak"] = False
         state["history"] = []
         state["wheel_rotation"] = 0
         for player in players:
