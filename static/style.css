@@ -12,6 +12,16 @@ input,select{color:#f9f4e9;border:1px solid rgba(196,213,243,.17);background:#08
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .room-footer{display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 12px 4px;color:#8fa1c0;font-size:10px;letter-spacing:.16em}.room-footer strong{color:var(--gold);font-size:15px;letter-spacing:.2em}
 #hostLobbyActions{margin:0 0 15px}
-.host-answer-actions{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.host-answer-prompt{margin-bottom:9px;color:#d9bd7a;font-size:11px;font-weight:800}.host-answer-actions .button-row>*{flex:1}
+.host-answer-actions{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.host-answer-actions .button-row>*{flex:1}
 .answer-correct{background:#1b694f;color:#e5fff4;border-color:#63e2b255}.answer-incorrect{background:#742f3a;color:#ffe8eb;border-color:#ff667755}
 .invite-box{margin-top:auto}
+.top-actions{position:relative}
+.settings-popover{position:absolute;z-index:8;right:0;top:48px;width:220px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#102449;box-shadow:0 14px 40px #0008}
+.settings-popover h3{margin:0 0 10px;color:#ecd9ad;font-size:12px}
+.settings-popover button{width:100%}
+.player-select{padding:0;border:0;background:transparent;color:inherit;text-align:left;font-size:inherit;font-weight:inherit}
+.score-row.selected{border-color:#f5ce70;box-shadow:inset 3px 0 #f6c451,0 0 14px #f6c45119;background:#ffcf6615}
+.winner-screen{min-height:320px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;border:1px solid #f4cd7066;border-radius:26px;background:radial-gradient(circle at 50% 30%,#e0ad4525,#122448 70%);box-shadow:0 0 60px #efb84919;padding:35px;text-align:center}
+.winner-screen span{color:#e6cc89;font-size:11px;font-weight:800;letter-spacing:.24em}
+.winner-screen strong{color:var(--gold);font-size:clamp(34px,6vw,64px);font-weight:900;text-shadow:0 0 28px #ffc85770}
+.winner-screen b{color:#fff1c8;font-size:clamp(18px,3vw,28px);letter-spacing:.2em}

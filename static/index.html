@@ -15,6 +15,10 @@
     <div class="top-actions">
       <span id="roomBadge" class="room-badge hidden"></span>
       <button id="soundToggle" class="icon-button hidden" type="button" aria-label="Включить звук">🔇</button>
+      <div id="hostSettingsPanel" class="settings-popover hidden">
+        <h3>Настройки</h3>
+        <button id="hostSoundSetting" class="button button-small" type="button"></button>
+      </div>
     </div>
   </header>
 
@@ -64,49 +68,37 @@
       <div class="game-grid">
         <aside class="score-panel panel">
           <div id="hostLobbyActions" class="host-actions"><button data-host-action="start" class="button button-gold full" type="button">Начать игру <span>▶</span></button></div>
-          <div class="panel-heading"><div><span class="eyebrow">ТАБЛО ИГРЫ</span><h2>🏆 Счёт игроков</h2></div><span id="playerCount" class="count-pill">0</span></div>
+          <div class="panel-heading"><div><h2>🏆 Счёт игроков</h2></div><span id="playerCount" class="count-pill">0</span></div>
           <ol id="scoreList" class="score-list"></ol>
           <div id="emptyScores" class="empty-note">Игроки скоро появятся здесь</div>
           <div id="hostAnswerActions" class="host-answer-actions hidden">
-            <div id="hostAnswerPrompt" class="host-answer-prompt">Кнопки ответа активируются после начала игры</div>
             <div class="button-row"><button data-answer="correct" class="button button-small answer-correct" type="button">Правильно</button><button data-answer="incorrect" class="button button-small answer-incorrect" type="button">Неправильно</button></div>
           </div>
         </aside>
 
         <div class="stage">
-          <div class="stage-heading">
-            <div class="eyebrow"><span></span><span id="stageLabel">ЗАЛ ОЖИДАНИЯ</span></div>
+          <div id="stageHeading" class="stage-heading">
             <div id="stageMessage" class="stage-message">Ожидаем начала игры</div>
           </div>
-          <div class="wheel-wrap">
+          <div id="wheelWrap" class="wheel-wrap">
             <div class="wheel-halo"></div>
             <div class="pointer"><span></span></div>
             <div id="wheel" class="wheel"><canvas id="wheelCanvas" aria-label="Игровой барабан"></canvas><div class="wheel-center"><span>ПОЛЕ</span><b>✦</b><span>ЧУДЕС</span></div></div>
             <div id="bankruptFlash" class="bankrupt-flash hidden">БАНКРОТ!</div>
           </div>
+          <div id="winnerScreen" class="winner-screen hidden"><span>ПОБЕДИТЕЛЬ ИГРЫ</span><strong id="winnerName"></strong><b>ПОБЕДИЛ(А)!</b></div>
           <div id="resultBanner" class="result-banner hidden"></div>
-          <div class="turn-line"><span class="turn-icon">✦</span><span id="turnText">Подключайтесь к игре</span></div>
+          <div id="turnLine" class="turn-line"><span class="turn-icon">✦</span><span id="turnText">Подключайтесь к игре</span></div>
           <button id="spinButton" class="button button-spin hidden" type="button" disabled>Крутить барабан <span>⟳</span></button>
-          <div id="waitingText" class="waiting-text">Поделитесь ссылкой и дождитесь игроков</div>
           <div id="pausedNotice" class="paused-notice hidden">⏸ Игра на паузе</div>
         </div>
 
         <aside id="hostPanel" class="host-panel panel hidden">
-          <div class="panel-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ</span><h2>Пульт ведущего</h2></div><span class="host-crown">♛</span></div>
-          <div id="hostGameActions" class="host-actions hidden">
-            <div class="button-row"><button data-host-action="pause" class="button button-glass full" type="button">⏸ Пауза</button><button data-host-action="resume" class="button button-glass full hidden" type="button">▶ Продолжить</button></div>
-            <button data-host-action="next" class="button button-glass full" type="button">Передать ход следующему →</button>
-          </div>
-          <div class="host-section"><h3>Очередь ходов</h3><ol id="queueList" class="queue-list"></ol><button id="saveOrder" class="button button-small hidden" type="button">Сохранить порядок</button></div>
-          <div class="host-section"><h3>Игрок</h3><select id="targetPlayer" aria-label="Выберите игрока"><option value="">Выберите игрока</option></select>
-            <div class="button-row"><button id="addQueue" class="button button-small" type="button">В очередь</button><button id="chooseTurn" class="button button-small" type="button">Сделать ходящим</button></div>
-            <div class="score-tools"><input id="scoreAmount" type="number" min="0" max="1000000" value="500" aria-label="Количество очков"><button data-score-action="add_points" class="button button-small" type="button">+ Очки</button><button data-score-action="remove_points" class="button button-small" type="button">− Очки</button><button data-score-action="set_score" class="button button-small" type="button">Установить</button></div>
-            <button id="zeroPlayer" class="button button-small danger-outline full" type="button">Обнулить счёт выбранного</button>
-            <button id="removePlayer" class="button button-small danger-outline full" type="button">Удалить игрока</button>
-          </div>
-          <div class="host-section"><h3>Раунд</h3><div class="button-row"><button id="resetScores" class="button button-small danger-outline full" type="button">Сбросить все очки</button><button id="endGame" class="button button-small danger-outline full" type="button">Завершить игру</button></div><button id="newGame" class="button button-small full" type="button">Начать новую игру</button></div>
+          <div class="panel-heading"><div><span class="eyebrow">ВЕДУЩИЙ</span><h2>Управление</h2></div><span class="host-crown">♛</span></div>
+          <div class="host-section"><div id="selectedPlayerName" class="selected-player-name">Нажмите на имя игрока в таблице</div><div class="host-actions"><button id="chooseTurn" class="button button-small full" type="button" disabled>Сделать ходящим</button><button id="removePlayer" class="button button-small danger-outline full" type="button" disabled>Удалить игрока</button></div></div>
+          <div class="host-section"><div class="host-actions"><button id="endGame" class="button button-small danger-outline full" type="button">Завершить игру</button><button id="newGame" class="button button-small full" type="button">Начать новую игру</button></div></div>
           <div class="host-section"><h3>Последние ходы</h3><ol id="historyList" class="history-list"></ol><div id="emptyHistory" class="empty-note">Ходов пока нет</div></div>
-          <div class="invite-box"><span>Код комнаты</span><strong id="hostRoomCode"></strong><button id="copyInvite" class="button button-small" type="button">Копировать ссылку игрокам</button><button id="copyHostLink" class="button button-small danger-outline" type="button">Скопировать секретную ссылку ведущего</button></div>
+          <div class="invite-box"><span>Код комнаты</span><strong id="hostRoomCode"></strong></div>
         </aside>
       </div>
       <div id="roomFooter" class="room-footer"><span>КОД КОМНАТЫ</span><strong id="roomFooterCode"></strong></div>

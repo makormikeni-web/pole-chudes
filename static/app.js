@@ -11,6 +11,7 @@
   let playerToken = "";
   let playerName = "";
   let state = null;
+  let selectedPlayerId = "";
   let socket = null;
   let reconnectTimer = null;
   let animationFrame = 0;
@@ -22,7 +23,6 @@
   let audioEnabled = localStorage.getItem("pc-sound") !== "off";
   let audioContext = null;
   let toastTimer;
-  let draftOrder = null;
   const localKey = (suffix) => `pole-chudes:${roomCode}:${suffix}`;
 
   function show(view) {
@@ -68,8 +68,10 @@
     oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
   }
   function updateSoundButton() {
-    $("soundToggle").textContent = audioEnabled ? "🔊" : "🔇";
-    $("soundToggle").setAttribute("aria-label", audioEnabled ? "Выключить звук" : "Включить звук");
+    $("soundToggle").textContent = hostToken ? "⚙️" : audioEnabled ? "🔊" : "🔇";
+    $("soundToggle").setAttribute("aria-label", hostToken ? "Настройки" : audioEnabled ? "Выключить звук" : "Включить звук");
+    const setting=$("hostSoundSetting");
+    if(setting)setting.textContent=`Звук: ${audioEnabled ? "включён" : "выключен"}`;
   }
   function drawWheel() {
     const canvas = $("wheelCanvas");
@@ -172,36 +174,19 @@
     const sorted = [...state.players].sort((a,b) => state.players.indexOf(a) - state.players.indexOf(b));
     sorted.forEach((player,index) => {
       const row = document.createElement("li");
-      row.className = `score-row${player.id === state.current_player_id && state.status === "playing" ? " active" : ""}`;
+      row.className = `score-row${player.id === state.current_player_id && state.status === "playing" ? " active" : ""}${player.id===selectedPlayerId&&hostToken?" selected":""}`;
       const rank = document.createElement("span"); rank.className="player-rank"; rank.textContent=String(index+1).padStart(2,"0");
-      const name = document.createElement("span"); name.className="player-name"; name.textContent=player.name;
+      const name = document.createElement(hostToken?"button":"span");
+      name.className=hostToken?"player-name player-select":"player-name";
+      name.textContent=player.name;
+      if(hostToken){
+        name.type="button";
+        name.setAttribute("aria-label",`Выбрать игрока ${player.name}`);
+        name.addEventListener("click",()=>{selectedPlayerId=player.id;renderScores();renderHost();});
+      }
       const score = document.createElement("span"); score.className="player-score"; score.textContent=Number(player.score).toLocaleString("ru-RU");
       row.append(rank,name,score);
       if (player.id === state.current_player_id && state.status === "playing") { const marker=document.createElement("span");marker.className="active-mark";marker.textContent="ХОД";row.append(marker); }
-      list.append(row);
-    });
-  }
-  function renderQueue() {
-    const list = $("queueList");
-    list.replaceChildren();
-    const order = draftOrder || state.queue;
-    order.forEach((id,index) => {
-      const player = playerById(id); if (!player) return;
-      const row = document.createElement("li");
-      row.className=`queue-row${id===state.current_player_id?" current":""}`;
-      const position=document.createElement("span");position.className="queue-position";position.textContent=`${index+1}.`;
-      const name=document.createElement("span");name.className="queue-name";name.textContent=player.name;
-      row.append(position,name);
-      if (hostToken) {
-        const controls=document.createElement("span");controls.className="reorder-controls";
-        for (const [label,delta] of [["↑",-1],["↓",1]]) {
-          const button=document.createElement("button");button.type="button";button.textContent=label;button.setAttribute("aria-label",`${label==="↑"?"Выше":"Ниже"}: ${player.name}`);
-          button.disabled=!!state.spin||!!state.pending_answer||index+delta<0||index+delta>=order.length;
-          button.addEventListener("click",()=>{const next=[...(draftOrder||state.queue)];[next[index],next[index+delta]]=[next[index+delta],next[index]];draftOrder=next;renderQueue();$("saveOrder").classList.remove("hidden");});
-          controls.append(button);
-        }
-        row.append(controls);
-      }
       list.append(row);
     });
   }
@@ -209,24 +194,15 @@
     $("hostPanel").classList.toggle("hidden", !hostToken);
     $("hostLobbyActions").classList.toggle("hidden", !hostToken || state.status!=="lobby");
     $("hostAnswerActions").classList.toggle("hidden", !hostToken);
-    $("hostAnswerPrompt").textContent=state.pending_answer
-      ? "Ответ игрока: отметьте результат"
-      : state.status==="lobby"
-        ? "Кнопки ответа активируются после начала игры"
-        : "Отметьте ответ после остановки барабана";
     if (!hostToken) return;
     $("hostRoomCode").textContent=roomCode;
-    $("hostGameActions").classList.toggle("hidden",state.status!=="playing");
-    document.querySelector('[data-host-action="pause"]').classList.toggle("hidden",state.paused);
-    document.querySelector('[data-host-action="resume"]').classList.toggle("hidden",!state.paused);
-    document.querySelector('[data-host-action="next"]').disabled=!!state.spin||!!state.pending_answer;
-    const select=$("targetPlayer"), prior=select.value;
-    select.replaceChildren();
-    const empty=document.createElement("option");empty.value="";empty.textContent="Выберите игрока";select.append(empty);
-    state.players.forEach((player)=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.name;select.append(option);});
-    if(state.players.some(p=>p.id===prior))select.value=prior;
-    renderQueue();
-    $("saveOrder").classList.toggle("hidden",!draftOrder);
+    if(selectedPlayerId&&!playerById(selectedPlayerId))selectedPlayerId="";
+    const selected=selectedPlayerId?playerById(selectedPlayerId):null;
+    $("selectedPlayerName").textContent=selected?`Выбран игрок: ${selected.name}`:"Нажмите на имя игрока в таблице счёта";
+    $("chooseTurn").disabled=!selected||!!state.spin||!!state.pending_answer;
+    $("removePlayer").disabled=!selected||!!state.spin||!!state.pending_answer;
+    $("endGame").disabled=!selected||state.status!=="playing"||!!state.spin||!!state.pending_answer||state.players.length===0;
+    $("newGame").disabled=!!state.spin||!!state.pending_answer;
     const history=$("historyList"); history.replaceChildren();
     $("emptyHistory").classList.toggle("hidden",state.history.length>0);
     state.history.slice(0,8).forEach((item)=>{
@@ -236,11 +212,6 @@
       const time=document.createElement("span");time.className="history-time";time.textContent=new Date(item.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
       li.append(text,result,time);history.append(li);
     });
-    $("addQueue").disabled=!select.value||state.queue.includes(select.value);
-    ["saveOrder","chooseTurn","removePlayer","endGame","newGame"]
-      .forEach((id)=>$(id).disabled=!!state.spin||!!state.pending_answer);
-    ["scoreAmount","zeroPlayer","resetScores"].forEach((id)=>$(id).disabled=!!state.spin);
-    document.querySelectorAll(".score-tools button").forEach((button)=>button.disabled=!!state.spin);
     document.querySelectorAll("[data-answer]").forEach((button)=>button.disabled=!state.pending_answer);
   }
   function render() {
@@ -250,23 +221,29 @@
     $("roomBadge").textContent=hostToken?"ПУЛЬТ ВЕДУЩЕГО":"ЭКРАН ИГРОКА";
     $("roomBadge").classList.remove("hidden");
     $("roomFooterCode").textContent=roomCode;
+    $("roomFooter").classList.toggle("hidden",!!hostToken);
     $("soundToggle").classList.remove("hidden");
-    $("stageLabel").textContent=state.status==="lobby"?"ЗАЛ ОЖИДАНИЯ":state.status==="ended"?"ИГРА ЗАВЕРШЕНА":state.paused?"ПАУЗА":"ИГРА ИДЁТ";
+    updateSoundButton();
     const current=playerById(state.current_player_id);
     const next=playerById(state.next_player_id);
     if(state.status==="lobby") $("stageMessage").textContent="Ожидаем начала игры";
-    else if(state.status==="ended") $("stageMessage").textContent="Спасибо за игру!";
+    else if(state.status==="ended") $("stageMessage").textContent="";
     else if(state.spin) $("stageMessage").textContent=`Крутит барабан: ${state.spin.player_name}`;
     else if(state.pending_answer) $("stageMessage").textContent="Ведущий оценивает ответ";
     else $("stageMessage").textContent=current?`Сейчас ходит: ${current.name}`:"Ожидаем игроков в очереди";
+    const ended=state.status==="ended";
+    $("stageHeading").classList.toggle("hidden",ended);
+    $("wheelWrap").classList.toggle("hidden",ended);
+    $("winnerScreen").classList.toggle("hidden",!ended||!state.winner);
+    $("winnerName").textContent=state.winner?.name||"";
     $("turnText").textContent=state.status==="playing"?(state.spin?`${state.spin.player_name} крутит барабан${next?` · следующий: ${next.name}`:""}`:state.pending_answer?`Ответ игрока ${state.pending_answer.player_name} — ждём решения ведущего`:current?`Сейчас ходит: ${current.name}${next?` · следующий: ${next.name}`:""}`:"Ведущий формирует очередь"):state.status==="lobby"?"Ожидаем начала игры":state.status==="ended"?"Игра завершена":"Игра на паузе";
+    $("turnLine").classList.toggle("hidden",ended);
     const canSpin=!!playerId&&state.status==="playing"&&!state.paused&&!state.spin&&!state.pending_answer&&state.current_player_id===playerId;
     $("spinButton").classList.toggle("hidden",!playerId||state.status!=="playing");
     $("spinButton").disabled=!canSpin;
-    $("waitingText").classList.toggle("hidden",state.status==="playing"&&!state.paused&&!state.pending_answer);
-    $("waitingText").textContent=state.pending_answer?"Ожидаем, когда ведущий отметит ответ":state.status==="lobby"?"Поделитесь ссылкой и дождитесь игроков":state.status==="ended"?"Ведущий может начать новую игру":"";
     $("pausedNotice").classList.toggle("hidden",!state.paused);
-    if(state.pending_answer){
+    if(ended) $("resultBanner").classList.add("hidden");
+    else if(state.pending_answer){
       $("resultBanner").textContent=`Выпало: ${state.pending_answer.sector} — ожидаем решения ведущего`;
       $("resultBanner").classList.remove("hidden");
     } else if(state.last_result){
@@ -321,14 +298,8 @@
     catch(error){toast(error.message);}
   }
   function selectedPlayer() {
-    if(!$("targetPlayer").value){toast("Сначала выберите игрока");return null;}
-    return $("targetPlayer").value;
-  }
-  async function copyText(text, message="Ссылка скопирована") {
-    try{await navigator.clipboard.writeText(text);}catch{
-      const input=document.createElement("textarea");input.value=text;document.body.append(input);input.select();document.execCommand("copy");input.remove();
-    }
-    toast(message);
+    if(!selectedPlayerId||!playerById(selectedPlayerId)){toast("Сначала нажмите на имя игрока в таблице счёта");return null;}
+    return selectedPlayerId;
   }
 
   $("playerMode").addEventListener("click",()=>{$("playerEntry").classList.toggle("hidden");$("hostEntry").classList.add("hidden");$("homeError").classList.add("hidden");});
@@ -357,34 +328,30 @@
     try{const result=await api(`/api/rooms/${roomCode}/spin`,{method:"POST",body:JSON.stringify({player_token:playerToken})});if(!state?.spin)animateSpin(result.spin);}
     catch(error){toast(error.message);}
   });
-  $("soundToggle").addEventListener("click",()=>{audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}});
-  $("copyInvite").addEventListener("click",()=>copyText(`${location.origin}/?room=${roomCode}`));
-  $("copyHostLink").addEventListener("click",()=>copyText(
-    `${location.origin}/?room=${roomCode}&host=${encodeURIComponent(hostToken)}`,
-    "Секретная ссылка скопирована — не отправляйте её игрокам",
-  ));
+  $("soundToggle").addEventListener("click",()=>{
+    if(hostToken){$("hostSettingsPanel").classList.toggle("hidden");return;}
+    audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
+  });
+  $("hostSoundSetting").addEventListener("click",()=>{
+    audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
+  });
+  document.addEventListener("click",(event)=>{
+    if(!event.target.closest(".top-actions"))$("hostSettingsPanel").classList.add("hidden");
+  });
   document.querySelectorAll("[data-answer]").forEach((button)=>button.addEventListener("click",()=>{
     hostCommand("answer",{correct:button.dataset.answer==="correct"});
   }));
   document.querySelectorAll("[data-host-action]").forEach((button)=>button.addEventListener("click",async()=>{
     const action=button.dataset.hostAction;
     if(action==="start"&&state.players.length===0){toast("Сначала дождитесь хотя бы одного игрока");return;}
-    if(action==="next"&&!confirm("Передать ход следующему игроку?"))return;
-    await hostCommand(action);
-  }));
-  $("saveOrder").addEventListener("click",async()=>{if(draftOrder){await hostCommand("reorder",{order:draftOrder});draftOrder=null;renderHost();}});
+     await hostCommand(action);
+   }));
   $("chooseTurn").addEventListener("click",async()=>{const id=selectedPlayer();if(id)await hostCommand("set_turn",{player_id:id});});
-  $("addQueue").addEventListener("click",async()=>{const id=selectedPlayer();if(id)await hostCommand("add_to_queue",{player_id:id});});
-  document.querySelectorAll("[data-score-action]").forEach((button)=>button.addEventListener("click",async()=>{
-    const id=selectedPlayer();if(!id)return;
-    const amount=Number($("scoreAmount").value);
-    if(!Number.isInteger(amount)||amount<0||amount>1_000_000){toast("Введите целое число от 0 до 1 000 000");return;}
-    await hostCommand(button.dataset.scoreAction,{player_id:id,amount});
-  }));
-  $("zeroPlayer").addEventListener("click",async()=>{const id=selectedPlayer();const p=id&&playerById(id);if(p&&confirm(`Обнулить счёт игрока ${p.name}?`))await hostCommand("zero_player",{player_id:id});});
-  $("removePlayer").addEventListener("click",async()=>{const id=selectedPlayer();const p=id&&playerById(id);if(p&&confirm(`Удалить игрока ${p.name} из комнаты?`))await hostCommand("remove_player",{player_id:id});});
-  $("resetScores").addEventListener("click",async()=>{if(confirm("Сбросить очки всех игроков?"))await hostCommand("reset_scores");});
-  $("endGame").addEventListener("click",async()=>{if(confirm("Завершить игру для всех участников?"))await hostCommand("end");});
+  $("removePlayer").addEventListener("click",async()=>{const id=selectedPlayer();const p=id&&playerById(id);if(p&&confirm(`Удалить игрока ${p.name} из комнаты?`)){await hostCommand("remove_player",{player_id:id});selectedPlayerId="";}});
+  $("endGame").addEventListener("click",async()=>{
+    const id=selectedPlayer();const winner=id&&playerById(id);
+    if(winner&&confirm(`Завершить игру и объявить победителем ${winner.name}?`))await hostCommand("end",{player_id:id});
+  });
   $("newGame").addEventListener("click",async()=>{if(confirm("Начать новую игру? Все очки и история ходов будут сброшены."))await hostCommand("new_game");});
   window.addEventListener("resize",drawWheel);
 
