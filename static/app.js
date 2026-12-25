@@ -74,6 +74,26 @@
     const setting=$("soundSetting");
     if(setting)setting.textContent=`Звук: ${audioEnabled ? "включён" : "выключен"}`;
   }
+  function applyTheme(theme) {
+    const newYear=theme==="new-year";
+    document.body.classList.toggle("theme-new-year",newYear);
+    $("holidayGarland").classList.toggle("hidden",!newYear);
+    $("themeSelect").value=newYear?"new-year":"classic";
+    if(newYear&&!$("holidayGarland").querySelector(".garland-light")){
+      const garland=$("holidayGarland");
+      const colors=["#ff5d68","#ffd166","#63e2b2","#7da7ff","#fff2b0"];
+      for(let i=0;i<16;i++){
+        const bulb=document.createElement("i");
+        bulb.className="garland-light";
+        bulb.style.left=`${(i/15)*100}%`;
+        bulb.style.top=`${21+(i%2)*10}px`;
+        bulb.style.setProperty("--bulb-color",colors[i%colors.length]);
+        bulb.style.animationDelay=`${(i%5)*.19}s`;
+        garland.append(bulb);
+      }
+    }
+    localStorage.setItem("pc-theme",newYear?"new-year":"classic");
+  }
   function drawWheel() {
     const canvas = $("wheelCanvas");
     const box = canvas.getBoundingClientRect();
@@ -294,7 +314,7 @@
   }
   async function enterRoom(code) {
     roomCode=code.toUpperCase();
-    if(!/^[A-Z2-9]{5}$/.test(roomCode))throw new Error("Проверьте код комнаты — нужно 5 символов");
+    if(!/^\d{4}$/.test(roomCode)&&!/^[A-Z2-9]{5}$/.test(roomCode))throw new Error("Введите четырёхзначный код комнаты");
     const room=await api(`/api/rooms/${roomCode}/state`);
     params.set("room",roomCode);history.replaceState(null,"",`/?${params.toString()}`);
     $("joinRoomCode").textContent=roomCode;
@@ -323,6 +343,7 @@
   $("playerMode").addEventListener("click",()=>{$("playerEntry").classList.toggle("hidden");$("hostEntry").classList.add("hidden");$("homeError").classList.add("hidden");});
   $("hostMode").addEventListener("click",()=>{$("hostEntry").classList.toggle("hidden");$("playerEntry").classList.add("hidden");$("homeError").classList.add("hidden");});
   $("joinByCode").addEventListener("click",async()=>{try{await enterRoom($("roomCodeInput").value.trim());}catch(e){$("homeError").textContent=e.message;$("homeError").classList.remove("hidden");}});
+  $("roomCodeInput").addEventListener("input",()=>{$("roomCodeInput").value=$("roomCodeInput").value.toUpperCase().replace(/[^A-Z2-9]/g,"").slice(0,5);});
   $("roomCodeInput").addEventListener("keydown",(e)=>{if(e.key==="Enter")$("joinByCode").click();});
   $("createRoom").addEventListener("click",async()=>{
     const button=$("createRoom");button.disabled=true;
@@ -352,6 +373,7 @@
   $("soundSetting").addEventListener("click",()=>{
     audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
   });
+  $("themeSelect").addEventListener("change",()=>applyTheme($("themeSelect").value));
   document.addEventListener("click",(event)=>{
     if(!event.target.closest(".top-actions"))$("settingsPanel").classList.add("hidden");
   });
@@ -370,6 +392,7 @@
   window.addEventListener("resize",drawWheel);
 
   updateSoundButton();
+  applyTheme(localStorage.getItem("pc-theme")||"classic");
   drawWheel();
   if(roomCode){
     if(!hostToken)hostToken=localStorage.getItem(localKey("host"))||"";
