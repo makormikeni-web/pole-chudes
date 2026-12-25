@@ -1,8 +1,8 @@
 (() => {
   "use strict";
 
-  const SECTORS = [100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,900,1000,1500,2000,"БАНКРОТ","ПЛЮС"];
-  const palette = ["#f3bf4c","#ef704d","#e9d84c","#ed5181","#45c6ae","#526fe4","#ed9d39","#4bc1db","#dd4fc0","#71bb50","#fa795c","#7759d5","#48b9a2","#e3aa42","#4e81db","#e45c61","#47b8d3","#aa60d2","#e79b38","#161a25","#55bc73"];
+  const SECTORS = [100,150,200,250,300,"БАНКРОТ",350,400,450,500,550,600,"+",650,700,750,800,900,1000,1500,2000];
+  const palette = ["#f3bf4c","#ef704d","#e9d84c","#ed5181","#45c6ae","#526fe4","#ed9d39","#4bc1db","#dd4fc0","#71bb50","#fa795c","#7759d5","#48b9a2","#e3aa42","#4e81db","#e45c61","#47b8d3","#aa60d2","#e79b38","#efb047","#55bc73"];
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   let roomCode = (params.get("room") || "").toUpperCase();
@@ -15,7 +15,7 @@
   let reconnectTimer = null;
   let animationFrame = 0;
   let currentSpinId = "";
-  let lastResultId = "";
+  let lastResolvedResultId = "";
   let firstState = true;
   let serverClockOffset = 0;
   let audioEnabled = localStorage.getItem("pc-sound") !== "off";
@@ -85,17 +85,18 @@
       const start = -Math.PI / 2 + i * slice;
       const end = start + slice;
       ctx.beginPath(); ctx.moveTo(center,center); ctx.arc(center,center,radius-1,start,end); ctx.closePath();
-      ctx.fillStyle = palette[i]; ctx.fill();
+      const isBankrupt = value === "БАНКРОТ";
+      ctx.fillStyle = isBankrupt ? "#11131b" : palette[i]; ctx.fill();
       ctx.strokeStyle = "rgba(255,244,211,.62)"; ctx.lineWidth = Math.max(1, dpr * .8); ctx.stroke();
       const angle = start + slice / 2;
       ctx.save(); ctx.translate(center,center); ctx.rotate(angle);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
-      const isBankrupt = value === "БАНКРОТ";
       ctx.fillStyle = isBankrupt ? "#fff" : "#101d34";
-      ctx.font = `900 ${Math.max(7, Math.min(12, size * .022))}px Manrope, sans-serif`;
+      const cssFontSize = isBankrupt ? 8 : value === "+" ? 17 : Math.max(11, Math.min(16, box.width * .035));
+      ctx.font = `900 ${cssFontSize * dpr}px Manrope, sans-serif`;
       ctx.shadowColor = isBankrupt ? "#fff8" : "#fff8";
       ctx.shadowBlur = dpr * .8;
-      ctx.fillText(String(value), radius * .87, 0);
+      ctx.fillText(String(value), radius * .86, 0);
       ctx.restore();
     });
     const gradient = ctx.createRadialGradient(center,center,0,center,center,radius*.98);
@@ -146,7 +147,10 @@
     }
   }
   function celebrate(result) {
-    if (result.sector === "БАНКРОТ") {
+    if (!result.correct) {
+      tone(300,.16,"triangle",.04,220);
+      toast("Неверно — баллы не изменились, ход переходит дальше");
+    } else if (result.sector === "БАНКРОТ") {
       $("bankruptFlash").classList.remove("hidden");
       setTimeout(() => $("bankruptFlash").classList.add("hidden"), 2300);
       tone(280,.5,"sawtooth",.08,65);
@@ -154,7 +158,7 @@
     } else {
       tone(740,.2,"sine",.06,1100);
       if (Number(result.delta) >= 1000) { confetti(); tone(880,.3,"triangle",.06,1450); }
-      toast(`${result.player_name} — ${result.sector === "ПЛЮС" ? "+500 очков" : `+${result.delta} очков`}`);
+      toast(`${result.player_name} — ${result.sector === "+" ? "+500 очков" : `+${result.delta} очков`}`);
     }
   }
   function playerById(id) { return state?.players.find((player) => player.id === id); }
@@ -190,7 +194,7 @@
         const controls=document.createElement("span");controls.className="reorder-controls";
         for (const [label,delta] of [["↑",-1],["↓",1]]) {
           const button=document.createElement("button");button.type="button";button.textContent=label;button.setAttribute("aria-label",`${label==="↑"?"Выше":"Ниже"}: ${player.name}`);
-          button.disabled=!!state.spin||index+delta<0||index+delta>=order.length;
+          button.disabled=!!state.spin||!!state.pending_answer||index+delta<0||index+delta>=order.length;
           button.addEventListener("click",()=>{const next=[...(draftOrder||state.queue)];[next[index],next[index+delta]]=[next[index+delta],next[index]];draftOrder=next;renderQueue();$("saveOrder").classList.remove("hidden");});
           controls.append(button);
         }
@@ -201,13 +205,14 @@
   }
   function renderHost() {
     $("hostPanel").classList.toggle("hidden", !hostToken);
+    $("hostLobbyActions").classList.toggle("hidden", !hostToken || state.status!=="lobby");
+    $("hostAnswerActions").classList.toggle("hidden", !hostToken || !state.pending_answer);
     if (!hostToken) return;
     $("hostRoomCode").textContent=roomCode;
-    $("hostLobbyActions").classList.toggle("hidden",state.status!=="lobby");
     $("hostGameActions").classList.toggle("hidden",state.status!=="playing");
     document.querySelector('[data-host-action="pause"]').classList.toggle("hidden",state.paused);
     document.querySelector('[data-host-action="resume"]').classList.toggle("hidden",!state.paused);
-    document.querySelector('[data-host-action="next"]').disabled=!!state.spin;
+    document.querySelector('[data-host-action="next"]').disabled=!!state.spin||!!state.pending_answer;
     const select=$("targetPlayer"), prior=select.value;
     select.replaceChildren();
     const empty=document.createElement("option");empty.value="";empty.textContent="Выберите игрока";select.append(empty);
@@ -220,20 +225,22 @@
     state.history.slice(0,8).forEach((item)=>{
       const li=document.createElement("li");li.className="history-item";
       const text=document.createElement("span");text.textContent=`${item.player_name} — `;
-      const result=document.createElement("b");result.textContent=item.sector==="ПЛЮС"?"+500":item.sector==="БАНКРОТ"?"БАНКРОТ":`+${item.sector}`;
+      const result=document.createElement("b");result.textContent=!item.correct?"Неверно":item.sector==="+"?"+500":item.sector==="БАНКРОТ"?"БАНКРОТ":`+${item.sector}`;
       const time=document.createElement("span");time.className="history-time";time.textContent=new Date(item.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
       li.append(text,result,time);history.append(li);
     });
     $("addQueue").disabled=!select.value||state.queue.includes(select.value);
-    ["saveOrder","chooseTurn","scoreAmount","zeroPlayer","removePlayer","resetScores","endGame","newGame"]
-      .forEach((id)=>$(id).disabled=!!state.spin);
+    ["saveOrder","chooseTurn","removePlayer","endGame","newGame"]
+      .forEach((id)=>$(id).disabled=!!state.spin||!!state.pending_answer);
+    ["scoreAmount","zeroPlayer","resetScores"].forEach((id)=>$(id).disabled=!!state.spin);
     document.querySelectorAll(".score-tools button").forEach((button)=>button.disabled=!!state.spin);
+    document.querySelectorAll("[data-answer]").forEach((button)=>button.disabled=!state.pending_answer);
   }
   function render() {
     if (!state) return;
     document.title=`Поле чудес · ${roomCode}`;
-    $("roomBadge").textContent=`КОМНАТА ${roomCode}`;
-    $("roomBadge").classList.remove("hidden");
+    $("roomBadge").classList.add("hidden");
+    $("roomFooterCode").textContent=roomCode;
     $("soundToggle").classList.remove("hidden");
     $("stageLabel").textContent=state.status==="lobby"?"ЗАЛ ОЖИДАНИЯ":state.status==="ended"?"ИГРА ЗАВЕРШЕНА":state.paused?"ПАУЗА":"ИГРА ИДЁТ";
     const current=playerById(state.current_player_id);
@@ -241,17 +248,21 @@
     if(state.status==="lobby") $("stageMessage").textContent="Ожидаем начала игры";
     else if(state.status==="ended") $("stageMessage").textContent="Спасибо за игру!";
     else if(state.spin) $("stageMessage").textContent=`Крутит барабан: ${state.spin.player_name}`;
+    else if(state.pending_answer) $("stageMessage").textContent="Ведущий оценивает ответ";
     else $("stageMessage").textContent=current?`Сейчас ходит: ${current.name}`:"Ожидаем игроков в очереди";
-    $("turnText").textContent=state.status==="playing"?(state.spin?`${state.spin.player_name} крутит барабан${next?` · следующий: ${next.name}`:""}`:current?`Сейчас ходит: ${current.name}${next?` · следующий: ${next.name}`:""}`:"Ведущий формирует очередь"):state.status==="lobby"?"Ожидаем начала игры":state.status==="ended"?"Игра завершена":"Игра на паузе";
-    const canSpin=!!playerId&&state.status==="playing"&&!state.paused&&!state.spin&&state.current_player_id===playerId;
+    $("turnText").textContent=state.status==="playing"?(state.spin?`${state.spin.player_name} крутит барабан${next?` · следующий: ${next.name}`:""}`:state.pending_answer?`Ответ игрока ${state.pending_answer.player_name} — ждём решения ведущего`:current?`Сейчас ходит: ${current.name}${next?` · следующий: ${next.name}`:""}`:"Ведущий формирует очередь"):state.status==="lobby"?"Ожидаем начала игры":state.status==="ended"?"Игра завершена":"Игра на паузе";
+    const canSpin=!!playerId&&state.status==="playing"&&!state.paused&&!state.spin&&!state.pending_answer&&state.current_player_id===playerId;
     $("spinButton").classList.toggle("hidden",!playerId||state.status!=="playing");
     $("spinButton").disabled=!canSpin;
-    $("waitingText").classList.toggle("hidden",state.status==="playing"&&!state.paused);
-    $("waitingText").textContent=state.status==="lobby"?"Поделитесь ссылкой и дождитесь игроков":state.status==="ended"?"Ведущий может начать новую игру":"";
+    $("waitingText").classList.toggle("hidden",state.status==="playing"&&!state.paused&&!state.pending_answer);
+    $("waitingText").textContent=state.pending_answer?"Ожидаем, когда ведущий отметит ответ":state.status==="lobby"?"Поделитесь ссылкой и дождитесь игроков":state.status==="ended"?"Ведущий может начать новую игру":"";
     $("pausedNotice").classList.toggle("hidden",!state.paused);
-    if(state.last_result){
+    if(state.pending_answer){
+      $("resultBanner").textContent=`Выпало: ${state.pending_answer.sector} — ожидаем решения ведущего`;
+      $("resultBanner").classList.remove("hidden");
+    } else if(state.last_result){
       const r=state.last_result;
-      $("resultBanner").textContent=`${r.player_name} — ${r.sector==="ПЛЮС"?"+500 очков":r.sector==="БАНКРОТ"?"БАНКРОТ!":`${r.sector} очков`}`;
+      $("resultBanner").textContent=!r.correct?`${r.player_name} — неверно, очки не изменились`:r.sector==="БАНКРОТ"?`БАНКРОТ! ${r.player_name} теряет все очки!`:`${r.player_name} — ${r.sector==="+"?"+500 очков":`${r.sector} очков`}`;
       $("resultBanner").classList.remove("hidden");
     } else $("resultBanner").classList.add("hidden");
     if(state.spin&&state.spin.id!==currentSpinId) animateSpin(state.spin);
@@ -260,12 +271,11 @@
   }
   function onState(nextState) {
     const isInitial=firstState;
-    const priorResult=lastResultId;
     if(Number.isFinite(nextState.server_time))serverClockOffset=nextState.server_time-Date.now();
     state=nextState;
-    if(state.last_result?.id)lastResultId=state.last_result.id;
     if(isInitial){firstState=false;}
-    else if(state.last_result?.id&&state.last_result.id!==priorResult)celebrate(state.last_result);
+    else if(state.last_result?.id&&state.last_result.resolved_at&&state.last_result.id!==lastResolvedResultId)celebrate(state.last_result);
+    if(state.last_result?.resolved_at)lastResolvedResultId=state.last_result.id;
     render();
   }
   function connectSocket() {
@@ -344,6 +354,9 @@
     `${location.origin}/?room=${roomCode}&host=${encodeURIComponent(hostToken)}`,
     "Секретная ссылка скопирована — не отправляйте её игрокам",
   ));
+  document.querySelectorAll("[data-answer]").forEach((button)=>button.addEventListener("click",()=>{
+    hostCommand("answer",{correct:button.dataset.answer==="correct"});
+  }));
   document.querySelectorAll("[data-host-action]").forEach((button)=>button.addEventListener("click",async()=>{
     const action=button.dataset.hostAction;
     if(action==="start"&&state.players.length===0){toast("Сначала дождитесь хотя бы одного игрока");return;}
@@ -374,7 +387,7 @@
       localStorage.setItem(localKey("host"),hostToken);
       history.replaceState(null,"",`/?room=${roomCode}`);
       $("joinRoomCode").textContent=roomCode;show("gameView");
-      api(`/api/rooms/${roomCode}/host-check`).then(()=>api(`/api/rooms/${roomCode}/state`)).then((fresh)=>{state=fresh;firstState=false;lastResultId=fresh.last_result?.id||"";render();connectSocket();}).catch(()=>{show("homeView");$("homeError").textContent="Ссылка ведущего недействительна или комната не найдена";$("homeError").classList.remove("hidden");});
+      api(`/api/rooms/${roomCode}/host-check`).then(()=>api(`/api/rooms/${roomCode}/state`)).then((fresh)=>{state=fresh;firstState=false;lastResolvedResultId=fresh.last_result?.resolved_at?fresh.last_result.id:"";render();connectSocket();}).catch(()=>{show("homeView");$("homeError").textContent="Ссылка ведущего недействительна или комната не найдена";$("homeError").classList.remove("hidden");});
     }else{
       enterRoom(roomCode).catch((e)=>{show("homeView");$("homeError").textContent=e.message;$("homeError").classList.remove("hidden");});
     }

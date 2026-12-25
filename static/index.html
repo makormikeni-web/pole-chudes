@@ -63,10 +63,14 @@
     <section id="gameView" class="game-view hidden">
       <div class="game-grid">
         <aside class="score-panel panel">
+          <div id="hostLobbyActions" class="host-actions"><button data-host-action="start" class="button button-gold full" type="button">Начать игру <span>▶</span></button></div>
           <div class="panel-heading"><div><span class="eyebrow">ТАБЛО ИГРЫ</span><h2>🏆 Счёт игроков</h2></div><span id="playerCount" class="count-pill">0</span></div>
           <ol id="scoreList" class="score-list"></ol>
           <div id="emptyScores" class="empty-note">Игроки скоро появятся здесь</div>
-          <div class="score-footer"><span class="live-dot"></span> Обновляется в реальном времени</div>
+          <div id="hostAnswerActions" class="host-answer-actions hidden">
+            <div class="host-answer-prompt">Ответ игрока:</div>
+            <div class="button-row"><button data-answer="correct" class="button button-small answer-correct" type="button">Правильно</button><button data-answer="incorrect" class="button button-small answer-incorrect" type="button">Неправильно</button></div>
+          </div>
         </aside>
 
         <div class="stage">
@@ -89,8 +93,6 @@
 
         <aside id="hostPanel" class="host-panel panel hidden">
           <div class="panel-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ</span><h2>Пульт ведущего</h2></div><span class="host-crown">♛</span></div>
-          <div class="invite-box"><span>Код комнаты</span><strong id="hostRoomCode"></strong><button id="copyInvite" class="button button-small" type="button">Копировать ссылку игрокам</button><button id="copyHostLink" class="button button-small danger-outline" type="button">Скопировать секретную ссылку ведущего</button></div>
-          <div id="hostLobbyActions" class="host-actions"><button data-host-action="start" class="button button-gold full" type="button">Начать игру <span>▶</span></button></div>
           <div id="hostGameActions" class="host-actions hidden">
             <div class="button-row"><button data-host-action="pause" class="button button-glass full" type="button">⏸ Пауза</button><button data-host-action="resume" class="button button-glass full hidden" type="button">▶ Продолжить</button></div>
             <button data-host-action="next" class="button button-glass full" type="button">Передать ход следующему →</button>
@@ -104,8 +106,10 @@
           </div>
           <div class="host-section"><h3>Раунд</h3><div class="button-row"><button id="resetScores" class="button button-small danger-outline full" type="button">Сбросить все очки</button><button id="endGame" class="button button-small danger-outline full" type="button">Завершить игру</button></div><button id="newGame" class="button button-small full" type="button">Начать новую игру</button></div>
           <div class="host-section"><h3>Последние ходы</h3><ol id="historyList" class="history-list"></ol><div id="emptyHistory" class="empty-note">Ходов пока нет</div></div>
+          <div class="invite-box"><span>Код комнаты</span><strong id="hostRoomCode"></strong><button id="copyInvite" class="button button-small" type="button">Копировать ссылку игрокам</button><button id="copyHostLink" class="button button-small danger-outline" type="button">Скопировать секретную ссылку ведущего</button></div>
         </aside>
       </div>
+      <div id="roomFooter" class="room-footer"><span>КОД КОМНАТЫ</span><strong id="roomFooterCode"></strong></div>
     </section>
   </main>
   <div id="toast" class="toast" role="status"></div>
