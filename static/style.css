@@ -45,3 +45,6 @@ body.theme-new-year .brand-star{color:#ff737b}
 @keyframes holiday-glow{from{opacity:.62;filter:brightness(.85)}to{opacity:1;filter:brightness(1.35)}}
 @keyframes snow-fall{to{transform:translate3d(var(--drift),110vh,0) rotate(360deg)}}
 @keyframes round-reveal{0%{opacity:0;transform:scale(1.08)}12%{opacity:1;transform:scale(1)}78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.97)}}
+.top-actions{flex:0 0 auto}.room-badge{white-space:nowrap}.icon-button{flex:0 0 38px}
+.snowfall{z-index:0}.snowflake{opacity:.42}
+.winner-back{margin-top:24px;min-width:190px;pointer-events:auto}

@@ -2,7 +2,7 @@
   "use strict";
 
   const SECTORS = [100,150,200,250,300,"БАНКРОТ",350,400,450,500,550,600,"+",650,700,750,800,900,1000,1500,2000];
-  const palette = ["#f3bf4c","#ef704d","#e9d84c","#ed5181","#45c6ae","#526fe4","#ed9d39","#4bc1db","#dd4fc0","#71bb50","#fa795c","#7759d5","#48b9a2","#e3aa42","#4e81db","#e45c61","#47b8d3","#aa60d2","#e79b38","#efb047","#55bc73"];
+  const palette = ["#c59b4e","#5c7890","#b66e66","#709174","#8d78a1","#4b637d","#b1864c","#4e8581","#b87486","#58749b","#858f59","#ad704b","#568b68","#7d76a0","#b39a5a","#4f8192","#a95f68","#63836c","#a67c54","#80658e","#5a8581"];
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   let roomCode = (params.get("room") || "").toUpperCase();
@@ -20,6 +20,7 @@
   let wheelReady = false;
   let lastResolvedResultId = "";
   let lastWinnerKey = "";
+  let winnerDismissed = false;
   let firstState = true;
   let serverClockOffset = 0;
   let audioEnabled = localStorage.getItem("pc-sound") !== "off";
@@ -99,7 +100,7 @@
       for(let i=0;i<18;i++){
         const flake=document.createElement("i");
         flake.className="snowflake";
-        flake.textContent="✦";
+        flake.textContent="❄";
         flake.style.left=`${(i*37)%100}%`;
         flake.style.setProperty("--duration",`${9+(i%7)*1.7}s`);
         flake.style.setProperty("--delay",`${-(i%9)*1.8}s`);
@@ -130,8 +131,9 @@
       ctx.save(); ctx.translate(center,center); ctx.rotate(angle);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       ctx.fillStyle = isBankrupt ? "#fff" : "#101d34";
-      const cssFontSize = isBankrupt ? 8 : value === "+" ? 17 : Math.max(11, Math.min(16, box.width * .035));
+      const cssFontSize = isBankrupt ? 9 : value === "+" ? 20 : Math.max(12, Math.min(17, box.width * .037));
       ctx.font = `900 ${cssFontSize * dpr}px Manrope, sans-serif`;
+      ctx.fillStyle = isBankrupt ? "#fff" : "#fff8e8";
       ctx.shadowColor = isBankrupt ? "#fff8" : "#fff8";
       ctx.shadowBlur = dpr * .8;
       ctx.fillText(String(value), radius * .86, 0);
@@ -270,7 +272,8 @@
     if (!state) return;
     if (!wheelReady) drawWheel();
     document.title=`Поле чудес · ${roomCode}`;
-    $("roomBadge").textContent=hostToken?"ПУЛЬТ ВЕДУЩЕГО":"ЭКРАН ИГРОКА";
+    const compactHeader=window.matchMedia("(max-width: 520px)").matches;
+    $("roomBadge").textContent=hostToken?(compactHeader?"ВЕДУЩИЙ":"ПУЛЬТ ВЕДУЩЕГО"):(compactHeader?"ИГРОК":"ЭКРАН ИГРОКА");
     $("roomBadge").classList.remove("hidden");
     $("roomFooterCode").textContent=roomCode;
     $("roomFooter").classList.toggle("hidden",!!hostToken);
@@ -291,7 +294,7 @@
     $("stageHeading").classList.toggle("hidden",ended);
     $("wheelWrap").classList.toggle("hidden",ended);
     const winners=state.winners||[];
-    $("winnerScreen").classList.toggle("hidden",!ended||!winners.length);
+    $("winnerScreen").classList.toggle("hidden",!ended||!winners.length||winnerDismissed);
     $("winnerNames").textContent=winners.map(winner=>winner.name).join(" и ");
     $("winnerMessage").textContent=winners.length>1
       ? `Совместные победители · ${Number(winners[0].score).toLocaleString("ru-RU")} очков`
@@ -304,7 +307,9 @@
     $("pausedNotice").classList.toggle("hidden",!state.paused);
     if(ended) $("resultBanner").classList.add("hidden");
     else if(state.pending_answer){
-      $("resultBanner").textContent=`Выпало: ${state.pending_answer.sector} — ожидаем решения ведущего`;
+      $("resultBanner").textContent=state.pending_answer.sector==="+"
+        ? "ПЛЮС! Игрок может открыть любую букву."
+        : `Выпало: ${state.pending_answer.sector}`;
       $("resultBanner").classList.remove("hidden");
     } else if(state.last_result){
       const r=state.last_result;
@@ -327,8 +332,8 @@
     if(state.last_result?.resolved_at)lastResolvedResultId=state.last_result.id;
     if(state.status==="ended"&&state.winners?.length){
       const signature=`${state.winner_at}:${state.winners.map(winner=>winner.id).join(",")}`;
-      if(signature!==lastWinnerKey){lastWinnerKey=signature;celebrateWinner(state.winners);}
-    }else if(state.status!=="ended")lastWinnerKey="";
+      if(signature!==lastWinnerKey){lastWinnerKey=signature;winnerDismissed=false;celebrateWinner(state.winners);}
+    }else if(state.status!=="ended"){lastWinnerKey="";winnerDismissed=false;}
     render();
   }
   function connectSocket() {
@@ -417,6 +422,7 @@
   $("chooseTurn").addEventListener("click",async()=>{const id=selectedPlayer();if(id)await hostCommand("set_turn",{player_id:id});});
   $("removePlayer").addEventListener("click",async()=>{const id=selectedPlayer();const p=id&&playerById(id);if(p&&confirm(`Удалить игрока ${p.name} из комнаты?`)){await hostCommand("remove_player",{player_id:id});selectedPlayerId="";}});
   $("wordGuessed").addEventListener("click",()=>hostCommand("next_round"));
+  $("winnerBack").addEventListener("click",()=>{winnerDismissed=true;$("winnerScreen").classList.add("hidden");});
   $("newGame").addEventListener("click",async()=>{if(confirm("Начать новую игру? Все очки и история ходов будут сброшены."))await hostCommand("new_game");});
   window.addEventListener("resize",drawWheel);
 
