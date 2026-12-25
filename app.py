@@ -244,8 +244,26 @@ def finalize_spin(state: dict[str, Any]) -> None:
             "sector": spin["sector"], "score_before": player["score"],
             "spun_at": now_ms(), "rotation": spin["target_rotation"] % 360,
         }
-        state["pending_answer"] = pending
-        state["last_result"] = {**pending, "status": "awaiting_answer"}
+        if spin["sector"] == "БАНКРОТ":
+            score_before = player["score"]
+            player["score"] = 0
+            result = {
+                **pending, "status": "bankrupt", "correct": True,
+                "delta": -score_before, "score": 0, "chests_awarded": 0,
+                "resolved_at": now_ms(), "at": now_ms(),
+            }
+            state["pending_answer"] = None
+            state["last_result"] = result
+            state["history"].insert(0, result)
+            state["history"] = state["history"][:30]
+            state["correct_streak_player_id"] = None
+            state["correct_streak"] = 0
+            state["chest_awarded_in_streak"] = False
+            if state["status"] == "playing" and state["queue"]:
+                state["turn_index"] = (state["turn_index"] + 1) % len(state["queue"])
+        else:
+            state["pending_answer"] = pending
+            state["last_result"] = {**pending, "status": "awaiting_answer"}
     state["wheel_rotation"] = spin["target_rotation"] % 360
     state["spin"] = None
 
