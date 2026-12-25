@@ -60,7 +60,9 @@ def empty_state(code: str) -> dict[str, Any]:
         "spin": None,
         "pending_answer": None,
         "last_result": None,
-        "winner": None,
+        "round_number": 1,
+        "winners": [],
+        "winner_at": None,
         "history": [],
         "wheel_rotation": 0,
         "created_at": now_ms(),
@@ -80,13 +82,31 @@ def connect_db() -> None:
         con.commit()
 
 
+def migrate_state(state: dict[str, Any]) -> dict[str, Any]:
+    state.setdefault("pending_answer", None)
+    state.setdefault("round_number", 1)
+    state.setdefault("winner_at", None)
+    if "winners" not in state:
+        old_winner = state.pop("winner", None)
+        state["winners"] = [old_winner] if old_winner else []
+    for result in [state.get("spin"), state.get("pending_answer"), state.get("last_result"), *state.get("history", [])]:
+        if not result:
+            continue
+        if result.get("sector") == "ПЛЮС":
+            result["sector"] = "+"
+        if "delta" in result and "correct" not in result:
+            result["correct"] = True
+            result["resolved_at"] = result.get("at", now_ms())
+    return state
+
+
 def db_get(code: str) -> tuple[str, dict[str, Any]] | None:
     import sqlite3
     with closing(sqlite3.connect(DB_PATH)) as con:
         row = con.execute("SELECT host_hash, state FROM rooms WHERE code=?", (code,)).fetchone()
     if not row:
         return None
-    return row[0], json.loads(row[1])
+    return row[0], migrate_state(json.loads(row[1]))
 
 
 def db_save(code: str, host_hash: str, state: dict[str, Any]) -> None:
@@ -452,7 +472,9 @@ async def host_action(request: web.Request) -> web.Response:
         state["paused"] = False
         state["turn_index"] %= len(queue)
         state["pending_answer"] = None
-        state["winner"] = None
+        state["round_number"] = 1
+        state["winners"] = []
+        state["winner_at"] = None
     elif action == "pause":
         if state["status"] != "playing":
             raise web.HTTPConflict(text="Игра ещё не началась")
@@ -517,24 +539,34 @@ async def host_action(request: web.Request) -> web.Response:
         if player_id in queue:
             raise web.HTTPConflict(text="Игрок уже в очереди")
         queue.append(player_id)
-    elif action == "end":
-        if state["status"] != "playing":
-            raise web.HTTPConflict(text="Начните игру перед завершением")
-        winner = get_player(state, str(body.get("player_id", "")))
-        if not winner:
-            raise web.HTTPBadRequest(text="Выберите победителя из списка игроков")
-        state["status"] = "ended"
-        state["paused"] = False
-        state["winner"] = {
-            "id": winner["id"], "name": winner["name"], "score": winner["score"],
-        }
+    elif action == "next_round":
+        if state["status"] != "playing" or not queue:
+            raise web.HTTPConflict(text="Игра ещё не началась")
+        if state.get("spin") or state.get("pending_answer"):
+            raise web.HTTPConflict(text="Сначала завершите текущий ход")
+        state["last_result"] = None
+        state["history"] = []
+        if state["round_number"] < 3:
+            state["round_number"] += 1
+            state["turn_index"] = 0
+        else:
+            high_score = max(player["score"] for player in players)
+            state["winners"] = [
+                {"id": player["id"], "name": player["name"], "score": player["score"]}
+                for player in players if player["score"] == high_score
+            ]
+            state["winner_at"] = now_ms()
+            state["status"] = "ended"
+            state["paused"] = False
     elif action == "new_game":
         state["status"] = "lobby"
         state["paused"] = False
         state["spin"] = None
         state["pending_answer"] = None
         state["last_result"] = None
-        state["winner"] = None
+        state["round_number"] = 1
+        state["winners"] = []
+        state["winner_at"] = None
         state["history"] = []
         state["wheel_rotation"] = 0
         for player in players:
@@ -544,7 +576,7 @@ async def host_action(request: web.Request) -> web.Response:
     else:
         raise web.HTTPBadRequest(text="Неизвестная команда")
 
-    if action in {"end", "new_game"}:
+    if action == "new_game":
         task = spin_tasks.pop(code, None)
         if task:
             task.cancel()
