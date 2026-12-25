@@ -66,7 +66,6 @@ def empty_state(code: str) -> dict[str, Any]:
         "winner_at": None,
         "correct_streak_player_id": None,
         "correct_streak": 0,
-        "chest_awarded_in_streak": False,
         "history": [],
         "wheel_rotation": 0,
         "created_at": now_ms(),
@@ -93,7 +92,7 @@ def migrate_state(state: dict[str, Any]) -> dict[str, Any]:
     state.setdefault("winner_at", None)
     state.setdefault("correct_streak_player_id", None)
     state.setdefault("correct_streak", 0)
-    state.setdefault("chest_awarded_in_streak", False)
+    state.pop("chest_awarded_in_streak", None)
     if "winners" not in state:
         old_winner = state.pop("winner", None)
         state["winners"] = [old_winner] if old_winner else []
@@ -258,7 +257,6 @@ def finalize_spin(state: dict[str, Any]) -> None:
             state["history"] = state["history"][:30]
             state["correct_streak_player_id"] = None
             state["correct_streak"] = 0
-            state["chest_awarded_in_streak"] = False
             if state["status"] == "playing" and state["queue"]:
                 state["turn_index"] = (state["turn_index"] + 1) % len(state["queue"])
         else:
@@ -286,10 +284,8 @@ def resolve_answer(state: dict[str, Any], correct: bool) -> dict[str, Any]:
         else:
             state["correct_streak_player_id"] = player["id"]
             state["correct_streak"] = 1
-            state["chest_awarded_in_streak"] = False
-        if state["correct_streak"] >= 3 and not state["chest_awarded_in_streak"]:
+        if state["correct_streak"] % 3 == 0:
             chests_awarded = 3
-            state["chest_awarded_in_streak"] = True
         if sector == "БАНКРОТ":
             player["score"] = 0
             delta = -score_before
@@ -302,7 +298,6 @@ def resolve_answer(state: dict[str, Any], correct: bool) -> dict[str, Any]:
     else:
         state["correct_streak_player_id"] = None
         state["correct_streak"] = 0
-        state["chest_awarded_in_streak"] = False
         if state["queue"]:
             state["turn_index"] = (state["turn_index"] + 1) % len(state["queue"])
 
@@ -461,6 +456,7 @@ async def spin(request: web.Request) -> web.Response:
         raise web.HTTPConflict(text="Сначала дождитесь оценки ответа ведущим")
     if not state["queue"] or current_player(state)["id"] != player_id:
         raise web.HTTPForbidden(text="Сейчас ход другого игрока")
+    # randbelow is uniform and avoids modulo bias; the client only animates this server choice.
     sector_index = secrets.randbelow(len(SECTORS))
     sector = SECTORS[sector_index]
     slice_degrees = 360 / len(SECTORS)
@@ -524,7 +520,6 @@ async def host_action(request: web.Request) -> web.Response:
         state["winner_at"] = None
         state["correct_streak_player_id"] = None
         state["correct_streak"] = 0
-        state["chest_awarded_in_streak"] = False
     elif action == "pause":
         if state["status"] != "playing":
             raise web.HTTPConflict(text="Игра ещё не началась")
@@ -545,7 +540,6 @@ async def host_action(request: web.Request) -> web.Response:
         if not previous or previous["id"] != target:
             state["correct_streak_player_id"] = None
             state["correct_streak"] = 0
-            state["chest_awarded_in_streak"] = False
         state["turn_index"] = queue.index(target)
     elif action == "reorder":
         order = body.get("order")
@@ -581,7 +575,6 @@ async def host_action(request: web.Request) -> web.Response:
         if state.get("correct_streak_player_id") == player_id:
             state["correct_streak_player_id"] = None
             state["correct_streak"] = 0
-            state["chest_awarded_in_streak"] = False
         players[:] = [p for p in players if p["id"] != player_id]
         if player_id in queue:
             queue.remove(player_id)
@@ -607,7 +600,6 @@ async def host_action(request: web.Request) -> web.Response:
         state["history"] = []
         state["correct_streak_player_id"] = None
         state["correct_streak"] = 0
-        state["chest_awarded_in_streak"] = False
         if state["round_number"] < 3:
             state["round_number"] += 1
             state["turn_index"] = 0
@@ -631,7 +623,6 @@ async def host_action(request: web.Request) -> web.Response:
         state["winner_at"] = None
         state["correct_streak_player_id"] = None
         state["correct_streak"] = 0
-        state["chest_awarded_in_streak"] = False
         state["history"] = []
         state["wheel_rotation"] = 0
         for player in players:
