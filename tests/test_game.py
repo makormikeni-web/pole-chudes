@@ -199,6 +199,21 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["status"], "lobby")
         self.assertTrue(all(player["score"] == 0 for player in state["players"]))
 
+    async def test_host_ends_game_with_selected_winner_and_resets_winner(self):
+        anna = await self.create_player("Анна")
+        await self.create_player("Максим")
+        await self.host("start")
+        ended = await self.host("end", player_id=anna["player_id"])
+        self.assertEqual(ended.status, 200, await ended.text())
+        state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
+        self.assertEqual(state["status"], "ended")
+        self.assertEqual(state["winner"]["id"], anna["player_id"])
+        self.assertEqual(state["winner"]["name"], "Анна")
+        await self.host("new_game")
+        state = await (await self.client.get(f"/api/rooms/{self.code}/state")).json()
+        self.assertEqual(state["status"], "lobby")
+        self.assertIsNone(state["winner"])
+
     async def test_invalid_names_and_duplicate_names_are_rejected(self):
         blank = await self.client.post(
             f"/api/rooms/{self.code}/join", json={"name": "  "}
