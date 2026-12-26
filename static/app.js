@@ -104,8 +104,10 @@
   }
   function playSfx(name, loop=false) {
     if(!audioEnabled||!window.Audio||!SFX[name])return null;
-    if(name==="spin"&&spinSound)stopSpinSfx();
     const audio=getSoundPlayer(name);
+    if(name==="spin"&&spinSound&&!spinSound.paused)return spinSound;
+    if(name!=="spin"&&!audio.paused&&!audio.ended)return audio;
+    if(name==="spin"&&spinSound)stopSpinSfx();
     audio.pause();audio.currentTime=0;audio.muted=false;audio.volume=.82;audio.loop=loop;
     activeSounds.add(audio);
     if(loop)spinSound=audio;
@@ -113,10 +115,6 @@
     if(started?.catch)started.catch(()=>{
       activeSounds.delete(audio);
       if(spinSound===audio)spinSound=null;
-      if(name==="wrong")tone(300,.16,"triangle",.04,220);
-      else if(name==="correct")tone(740,.2,"sine",.06,1100);
-      else if(name==="winner")[523,659,784,1047,1319].forEach((frequency,index)=>setTimeout(()=>tone(frequency,.48,"triangle",.075),index*180));
-      else if(name==="spin")tone(180,1.1,"sawtooth",.018,520);
     });
     return audio;
   }
@@ -476,7 +474,7 @@
   });
   $("spinButton").addEventListener("click",async()=>{
     if($("spinButton").disabled)return;
-    primeSfx();
+    playSfx("spin",true);
     $("spinButton").disabled=true;
     try{const result=await api(`/api/rooms/${roomCode}/spin`,{method:"POST",body:JSON.stringify({player_token:playerToken})});if(!state?.spin)animateSpin(result.spin);}
     catch(error){toast(error.message);}
@@ -493,7 +491,9 @@
     if(!event.target.closest(".top-actions"))$("settingsPanel").classList.add("hidden");
   });
   document.querySelectorAll("[data-answer]").forEach((button)=>button.addEventListener("click",()=>{
-    hostCommand("answer",{correct:button.dataset.answer==="correct"});
+    const correct=button.dataset.answer==="correct";
+    playSfx(correct?"correct":"wrong");
+    hostCommand("answer",{correct});
   }));
   document.querySelectorAll("[data-host-action]").forEach((button)=>button.addEventListener("click",async()=>{
     const action=button.dataset.hostAction;
@@ -502,7 +502,10 @@
    }));
   $("chooseTurn").addEventListener("click",async()=>{const id=selectedPlayer();if(id)await hostCommand("set_turn",{player_id:id});});
   $("removePlayer").addEventListener("click",async()=>{const id=selectedPlayer();const p=id&&playerById(id);if(p&&confirm(`Удалить игрока ${p.name} из комнаты?`)){await hostCommand("remove_player",{player_id:id});selectedPlayerId="";}});
-  $("wordGuessed").addEventListener("click",()=>hostCommand("next_round"));
+  $("wordGuessed").addEventListener("click",()=>{
+    if(state.round_number===3)playSfx("winner");
+    hostCommand("next_round");
+  });
   $("winnerBack").addEventListener("click",()=>{winnerDismissed=true;$("winnerScreen").classList.add("hidden");});
   $("newGame").addEventListener("click",async()=>{if(confirm("Начать новую игру? Все очки и история ходов будут сброшены."))await hostCommand("new_game");});
   window.addEventListener("resize",drawWheel);
