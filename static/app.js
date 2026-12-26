@@ -3,6 +3,12 @@
 
   const SECTORS = [100,150,200,250,300,"БАНКРОТ",350,400,450,500,550,600,"+",650,700,750,800,900,1000,1500,2000];
   const palette = ["#c59b4e","#5c7890","#b66e66","#709174","#8d78a1","#4b637d","#b1864c","#4e8581","#b87486","#58749b","#858f59","#ad704b","#568b68","#7d76a0","#b39a5a","#4f8192","#a95f68","#63836c","#a67c54","#80658e","#5a8581"];
+  const SFX = {
+    correct: "/static/sounds/pole_letter_correct.mp3",
+    wrong: "/static/sounds/pole_letter_wrong.mp3",
+    winner: "/static/sounds/winner-of-tour.mp3",
+    spin: "/static/sounds/baraban_1995_hq.mp3",
+  };
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   let roomCode = (params.get("room") || "").toUpperCase();
@@ -25,6 +31,8 @@
   let serverClockOffset = 0;
   let audioEnabled = localStorage.getItem("pc-sound") !== "off";
   let audioContext = null;
+  let activeSounds = new Set();
+  let spinSound = null;
   let toastTimer;
   const localKey = (suffix) => `pole-chudes:${roomCode}:${suffix}`;
 
@@ -69,6 +77,26 @@
     gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
     oscillator.connect(gain); gain.connect(audioContext.destination);
     oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
+  }
+  function playSfx(name, loop=false) {
+    if(!audioEnabled||!window.Audio||!SFX[name])return null;
+    if(name==="spin"&&spinSound)stopSpinSfx();
+    const audio=new Audio(SFX[name]);
+    audio.preload="auto";audio.volume=.82;audio.loop=loop;
+    activeSounds.add(audio);
+    if(loop)spinSound=audio;
+    audio.addEventListener("ended",()=>{activeSounds.delete(audio);if(spinSound===audio)spinSound=null;},{once:true});
+    const started=audio.play();
+    if(started?.catch)started.catch(()=>activeSounds.delete(audio));
+    return audio;
+  }
+  function stopSpinSfx() {
+    if(!spinSound)return;
+    spinSound.pause();spinSound.currentTime=0;activeSounds.delete(spinSound);spinSound=null;
+  }
+  function stopAllSfx() {
+    for(const audio of activeSounds){audio.pause();audio.currentTime=0;}
+    activeSounds.clear();spinSound=null;
   }
   function updateSoundButton() {
     $("soundToggle").innerHTML = '<svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.5 7.5 0 0 0 0-1.88l2.03-1.58-1.92-3.32-2.39.96a7.3 7.3 0 0 0-1.63-.94L14.87 3h-3.84l-.36 2.55a7.3 7.3 0 0 0-1.63.94l-2.39-.96-1.92 3.32 2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58 1.92 3.32 2.39-.96a7.3 7.3 0 0 0 1.63.94L11.03 20h3.84l.36-2.55a7.3 7.3 0 0 0 1.63-.94l2.39.96 1.92-3.32z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
@@ -183,14 +211,14 @@
           ticked = currentTick;
         }
         if (now < spin.started_at + spin.duration) animationFrame = requestAnimationFrame(frame);
-        else wheel.style.transform = `rotate(${spin.target_rotation}deg)`;
+        else {wheel.style.transform = `rotate(${spin.target_rotation}deg)`;stopSpinSfx();}
       };
       animationFrame = requestAnimationFrame(frame);
     };
     const wait = spin.started_at - serverNow();
     wheel.style.transform = `rotate(${angleAt(spin, Math.max(serverNow(), spin.started_at))}deg)`;
     if (wait > 0) setTimeout(begin, wait); else begin();
-    tone(180, 1.1, "sawtooth", .018, 520);
+    playSfx("spin",true);
   }
   function confetti(count=65,zIndex=9) {
     const colors = ["#ffd166","#55d6be","#e85d75","#7da7ff","#fff2b0"];
@@ -208,7 +236,7 @@
       [587,740,880].forEach((frequency,index)=>setTimeout(()=>tone(frequency,.25,"triangle",.06),index*120));
     }
     if (!result.correct) {
-      tone(300,.16,"triangle",.04,220);
+      playSfx("wrong");
       toast("Неверно — баллы не изменились, ход переходит дальше");
     } else if (result.sector === "БАНКРОТ") {
       $("bankruptFlash").classList.remove("hidden");
@@ -216,16 +244,14 @@
       tone(280,.5,"sawtooth",.08,65);
       if(!chestAward)toast(`БАНКРОТ! ${result.player_name} теряет все очки!`);
     } else {
-      tone(740,.2,"sine",.06,1100);
+      playSfx("correct");
       if (Number(result.delta) >= 1000) { confetti(); tone(880,.3,"triangle",.06,1450); }
       if(!chestAward)toast(`${result.player_name} — ${result.sector === "+" ? "+500 очков" : `+${result.delta} очков`}`);
     }
   }
   function celebrateWinner(winners) {
     confetti(180,30);
-    [523,659,784,1047,1319].forEach((frequency,index)=>{
-      setTimeout(()=>tone(frequency,.48,"triangle",.075),index*180);
-    });
+    playSfx("winner");
   }
   function showRoundSplash(roundNumber) {
     const splash=$("roundSplash");
@@ -338,7 +364,7 @@
       $("resultBanner").classList.remove("hidden");
     } else $("resultBanner").classList.add("hidden");
     if(state.spin&&state.spin.id!==currentSpinId) animateSpin(state.spin);
-    else if(!state.spin&&state.wheel_rotation!==undefined){cancelAnimationFrame(animationFrame);$("wheel").style.transform=`rotate(${state.wheel_rotation}deg)`;currentSpinId="";}
+    else if(!state.spin&&state.wheel_rotation!==undefined){cancelAnimationFrame(animationFrame);stopSpinSfx();$("wheel").style.transform=`rotate(${state.wheel_rotation}deg)`;currentSpinId="";}
     renderScores();renderHost();
   }
   function onState(nextState) {
@@ -426,7 +452,7 @@
     $("settingsPanel").classList.toggle("hidden");
   });
   $("soundSetting").addEventListener("click",()=>{
-    audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
+    audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");if(!audioEnabled)stopAllSfx();updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
   });
   $("themeSelect").addEventListener("change",()=>hostCommand("set_theme",{theme:$("themeSelect").value}));
   document.addEventListener("click",(event)=>{
