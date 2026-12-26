@@ -31,6 +31,7 @@
   let serverClockOffset = 0;
   let audioEnabled = localStorage.getItem("pc-sound") !== "off";
   let audioContext = null;
+  const soundPlayers = new Map();
   let activeSounds = new Set();
   let spinSound = null;
   let toastTimer;
@@ -78,16 +79,45 @@
     oscillator.connect(gain); gain.connect(audioContext.destination);
     oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
   }
+  function getSoundPlayer(name) {
+    let audio=soundPlayers.get(name);
+    if(!audio){
+      audio=new Audio(SFX[name]);
+      audio.preload="auto";
+      audio.volume=.82;
+      audio.addEventListener("ended",()=>{activeSounds.delete(audio);if(spinSound===audio)spinSound=null;});
+      soundPlayers.set(name,audio);
+    }
+    return audio;
+  }
+  function primeSfx() {
+    if(!audioEnabled||!window.Audio)return;
+    for(const name of Object.keys(SFX)){
+      const audio=getSoundPlayer(name);
+      if(audio.dataset.unlocked==="1")continue;
+      audio.muted=true;audio.volume=0;audio.currentTime=0;
+      const started=audio.play();
+      if(started?.then)started.then(()=>{
+        audio.pause();audio.currentTime=0;audio.muted=false;audio.volume=.82;audio.dataset.unlocked="1";
+      }).catch(()=>{audio.muted=false;audio.volume=.82;});
+    }
+  }
   function playSfx(name, loop=false) {
     if(!audioEnabled||!window.Audio||!SFX[name])return null;
     if(name==="spin"&&spinSound)stopSpinSfx();
-    const audio=new Audio(SFX[name]);
-    audio.preload="auto";audio.volume=.82;audio.loop=loop;
+    const audio=getSoundPlayer(name);
+    audio.pause();audio.currentTime=0;audio.muted=false;audio.volume=.82;audio.loop=loop;
     activeSounds.add(audio);
     if(loop)spinSound=audio;
-    audio.addEventListener("ended",()=>{activeSounds.delete(audio);if(spinSound===audio)spinSound=null;},{once:true});
     const started=audio.play();
-    if(started?.catch)started.catch(()=>activeSounds.delete(audio));
+    if(started?.catch)started.catch(()=>{
+      activeSounds.delete(audio);
+      if(spinSound===audio)spinSound=null;
+      if(name==="wrong")tone(300,.16,"triangle",.04,220);
+      else if(name==="correct")tone(740,.2,"sine",.06,1100);
+      else if(name==="winner")[523,659,784,1047,1319].forEach((frequency,index)=>setTimeout(()=>tone(frequency,.48,"triangle",.075),index*180));
+      else if(name==="spin")tone(180,1.1,"sawtooth",.018,520);
+    });
     return audio;
   }
   function stopSpinSfx() {
@@ -428,11 +458,13 @@
   $("roomCodeInput").addEventListener("keydown",(e)=>{if(e.key==="Enter")$("joinByCode").click();});
   $("createRoom").addEventListener("click",async()=>{
     const button=$("createRoom");button.disabled=true;
+    primeSfx();
     try{const response=await api("/api/rooms",{method:"POST",body:"{}"});localStorage.setItem(`pole-chudes:${response.code}:host`,response.host_token);location.href=`/?room=${response.code}&host=${encodeURIComponent(response.host_token)}`;}
     catch(e){$("homeError").textContent=e.message;$("homeError").classList.remove("hidden");button.disabled=false;}
   });
   $("joinForm").addEventListener("submit",async(event)=>{
     event.preventDefault();
+    primeSfx();
     const name=$("playerName").value.trim();
     try{
       const savedToken=localStorage.getItem(localKey("player_token"));
@@ -444,15 +476,17 @@
   });
   $("spinButton").addEventListener("click",async()=>{
     if($("spinButton").disabled)return;
+    primeSfx();
     $("spinButton").disabled=true;
     try{const result=await api(`/api/rooms/${roomCode}/spin`,{method:"POST",body:JSON.stringify({player_token:playerToken})});if(!state?.spin)animateSpin(result.spin);}
     catch(error){toast(error.message);}
   });
   $("soundToggle").addEventListener("click",()=>{
+    primeSfx();
     $("settingsPanel").classList.toggle("hidden");
   });
   $("soundSetting").addEventListener("click",()=>{
-    audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");if(!audioEnabled)stopAllSfx();updateSoundButton();if(audioEnabled){initAudio();tone(600,.08);}
+    audioEnabled=!audioEnabled;localStorage.setItem("pc-sound",audioEnabled?"on":"off");if(!audioEnabled)stopAllSfx();updateSoundButton();if(audioEnabled){primeSfx();initAudio();tone(600,.08);}
   });
   $("themeSelect").addEventListener("change",()=>hostCommand("set_theme",{theme:$("themeSelect").value}));
   document.addEventListener("click",(event)=>{
