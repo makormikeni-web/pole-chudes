@@ -267,6 +267,16 @@ class GameApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(duplicate.status, 409)
 
+    async def test_assigned_sound_files_are_available(self):
+        for filename in [
+            "pole_letter_correct.mp3", "pole_letter_wrong.mp3",
+            "winner-of-tour.mp3", "baraban_1995_hq.mp3",
+        ]:
+            response = await self.client.get(f"/static/sounds/{filename}")
+            self.assertEqual(response.status, 200, filename)
+            self.assertTrue(response.headers.get("Content-Type", "").startswith("audio/"))
+            await response.read()
+
     async def test_bankrupt_plus_and_numeric_scoring_rules(self):
         state = game.empty_state("TEST1")
         player = {"id": "p1", "name": "Ира", "score": 2750}
